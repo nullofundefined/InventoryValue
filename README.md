@@ -20,6 +20,9 @@ Enable **Inventory Value** on the addon list, then reload the UI.
 
 - Open your bags: the total vendor value appears inside the footer bar at the
   bottom of the bag window, opposite your money.
+- While a vendor window is open, every bag item that counts toward the total
+  gets a steady green border. Consumables you left out, and items with no
+  vendor price, get none. The border goes away when you close the vendor.
 - Hover the total for a short summary (sellable stacks, items without vendor
   value, consumables left out, items still loading).
 - Consumables (potions, elixirs, flasks, food, scrolls, ...) are left out of the
@@ -29,7 +32,9 @@ Enable **Inventory Value** on the addon list, then reload the UI.
   - `/iv` - print the total, stack counts and your five most valuable stacks
   - `/iv show` / `/iv hide` - show or hide the label
   - `/iv refresh` - recompute now
-  - `/iv options` - choose which consumable categories count
+  - `/iv options` - choose which consumable categories count, and whether
+    sellable items are highlighted at vendors
+  - `/iv vendorglow` - turn the vendor highlight on or off
 
 The total updates on every bag change (`BAG_UPDATE`), and only counts items a
 vendor would actually buy (sell price above zero), multiplied by stack count.

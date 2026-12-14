@@ -33,6 +33,7 @@ end)
 
 local DEFAULT_SETTINGS = {
     showLabel = true,
+    vendorGlow = true,
 }
 
 InventoryValue.settings = nil

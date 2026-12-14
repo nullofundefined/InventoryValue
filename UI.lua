@@ -107,6 +107,8 @@ function UI:Refresh()
     for _, button in pairs(valueButtons) do
         button.label:SetText(labelText)
     end
+
+    InventoryValue.VendorGlow:Update(scan)
 end
 
 function UI:Initialize()
@@ -130,6 +132,9 @@ function UI:Initialize()
         return
     end
 
+    InventoryValue.VendorGlow:Initialize(function()
+        UI:RequestRefresh()
+    end)
     self:SetLabelVisible(InventoryValue.settings.showLabel)
     self:Refresh()
 end
@@ -141,6 +146,8 @@ end)
 local requestRefresh = InventoryValue.Scheduler:CreateCoalescedTask(function()
     UI:Refresh()
 end)
+
+UI.RequestRefresh = requestRefresh
 
 -- BAG_UPDATE fires once per bag, and GET_ITEM_INFO_RECEIVED fires once per item
 -- whose data finished loading. Both only ask for a refresh; they are merged.

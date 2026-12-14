@@ -7,6 +7,7 @@ InventoryValue.Valuation = Valuation
 local INVENTORY_BAG_IDS = { 0, 1, 2, 3, 4 }
 
 -- Reads every item in the player's bags and adds up what a vendor would pay.
+-- Each entry in `items` also carries its `bagId` and `slotIndex`.
 -- Returns {
 --   totalCopper        = number,
 --   items              = { { name, link, count, unitCopper, stackCopper }, ... }
@@ -44,6 +45,8 @@ function Valuation:ScanBags()
                         scan.items[#scan.items + 1] = {
                             name = name,
                             link = bagItem.link,
+                            bagId = bagId,
+                            slotIndex = slotIndex,
                             count = bagItem.count,
                             unitCopper = unitCopper,
                             stackCopper = stackCopper,

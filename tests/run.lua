@@ -44,6 +44,9 @@ local function createStubFrame(frameName)
         return
     end
     function stubFrame:SetPoint() end
+    function stubFrame:HookScript() end
+    -- Plain stub windows are closed; tests that need an open bag window replace it.
+    function stubFrame:IsShown() return false end
     function stubFrame:GetFrameLevel()
         return 1
     end
@@ -133,6 +136,8 @@ C_Container = {
 }
 
 SlashCmdList = {}
+
+NUM_CONTAINER_FRAMES = 7
 
 Enum = { ItemClass = { Consumable = 0 } }
 
@@ -416,14 +421,23 @@ check("the options window lists categories and saves the choices", function()
     InventoryValue.Options:Open()
     CreateFrame = originalCreateFrame
 
-    expectEqual(#checkButtons, 7, "one checkbox per category")
-    expectEqual(checkButtons[2].checked, false, "potions start unticked")
+    expectEqual(#checkButtons, 8, "one vendor checkbox plus one per category")
+    expectEqual(checkButtons[1].checked, true, "vendor highlight starts ticked")
+    expectEqual(checkButtons[3].checked, false, "potions start unticked")
 
-    checkButtons[2]:SetChecked(true)
-    checkButtons[2].scripts["OnClick"](checkButtons[2])
+    checkButtons[3]:SetChecked(true)
+    checkButtons[3].scripts["OnClick"](checkButtons[3])
     local isCountedAfterTick = InventoryValue.Exclusions:IsSubclassCounted(1)
-    checkButtons[2]:SetChecked(false)
-    checkButtons[2].scripts["OnClick"](checkButtons[2])
+    checkButtons[3]:SetChecked(false)
+    checkButtons[3].scripts["OnClick"](checkButtons[3])
+
+    checkButtons[1]:SetChecked(false)
+    checkButtons[1].scripts["OnClick"](checkButtons[1])
+    local isVendorGlowOffAfterUntick = InventoryValue.settings.vendorGlow
+    checkButtons[1]:SetChecked(true)
+    checkButtons[1].scripts["OnClick"](checkButtons[1])
+    expectEqual(isVendorGlowOffAfterUntick, false, "unticking turns the vendor highlight off")
+    expectEqual(InventoryValue.settings.vendorGlow, true, "ticking turns it on again")
 
     expectEqual(isCountedAfterTick, true, "ticked category counts")
     expectEqual(InventoryValue.Exclusions:IsSubclassCounted(1), false, "unticked category is left out")
@@ -464,6 +478,128 @@ check("label follows bag changes", function()
     for _, fontString in ipairs(createdFontStrings) do
         expectEqual(fontString.text, expectedText, "label text after bag update")
     end
+end)
+
+local function createStubItemButton(bagId, slotIndex)
+    local itemButton = { edges = {} }
+    function itemButton:GetBagID() return bagId end
+    function itemButton:GetID() return slotIndex end
+    function itemButton:CreateTexture()
+        local edge = { shown = false }
+        function edge:SetColorTexture(red, green, blue)
+            self.red, self.green, self.blue = red, green, blue
+        end
+        function edge:SetPoint() end
+        function edge:SetHeight() end
+        function edge:SetWidth() end
+        function edge:Show() self.shown = true end
+        function edge:Hide() self.shown = false end
+        itemButton.edges[#itemButton.edges + 1] = edge
+        return edge
+    end
+    function itemButton:HasBorder()
+        return #self.edges > 0 and self.edges[1].shown
+    end
+    return itemButton
+end
+
+-- Replaces the combined bag window with one that lists a button for every slot
+-- of bags 0 and 1. Returns the buttons by "bag:slot" and a restore function.
+local function installStubBagWindow()
+    local buttonsBySlot = {}
+    local buttonList = {}
+    for bagId = 0, 1 do
+        for slotIndex = 1, 16 do
+            local itemButton = createStubItemButton(bagId, slotIndex)
+            buttonsBySlot[bagId .. ":" .. slotIndex] = itemButton
+            buttonList[#buttonList + 1] = itemButton
+        end
+    end
+
+    local bagWindow = createStubFrame("ContainerFrameCombinedBags")
+    function bagWindow:IsShown() return true end
+    function bagWindow:EnumerateValidItems()
+        local position = 0
+        return function()
+            position = position + 1
+            return position <= #buttonList and position or nil, buttonList[position]
+        end
+    end
+
+    local originalWindow = ContainerFrameCombinedBags
+    ContainerFrameCombinedBags = bagWindow
+    return buttonsBySlot, function() ContainerFrameCombinedBags = originalWindow end
+end
+
+local function countBorders(buttonsBySlot)
+    local borderCount = 0
+    for _, itemButton in pairs(buttonsBySlot) do
+        if itemButton:HasBorder() then
+            borderCount = borderCount + 1
+        end
+    end
+    return borderCount
+end
+
+check("no slot is highlighted until a vendor opens", function()
+    local buttonsBySlot, restoreWindow = installStubBagWindow()
+    InventoryValue.UI:Refresh()
+    local borderCount = countBorders(buttonsBySlot)
+    restoreWindow()
+    expectEqual(borderCount, 0, "borders without a vendor")
+end)
+
+check("a vendor window borders exactly the items that count", function()
+    local buttonsBySlot, restoreWindow = installStubBagWindow()
+    putItem(0, 7, POTION_LINK, 3)
+    fireEvent("MERCHANT_SHOW")
+
+    local scan = InventoryValue.Valuation:ScanBags()
+    local borderCount = countBorders(buttonsBySlot)
+    local counted = {}
+    for _, item in ipairs(scan.items) do
+        counted[item.bagId .. ":" .. item.slotIndex] = true
+    end
+    local mismatches = {}
+    for slotKey, itemButton in pairs(buttonsBySlot) do
+        if itemButton:HasBorder() ~= (counted[slotKey] == true) then
+            mismatches[#mismatches + 1] = slotKey
+        end
+    end
+    local greenEdge = buttonsBySlot["0:1"].edges[1]
+    bags[0].slots[7] = nil
+    restoreWindow()
+
+    expectEqual(#mismatches, 0, "slots with a wrong border: " .. table.concat(mismatches, ","))
+    expectEqual(borderCount, #scan.items, "number of borders")
+    expectEqual(borderCount > 0, true, "at least one counted item")
+    expectEqual(greenEdge.green > greenEdge.red and greenEdge.green > greenEdge.blue, true, "border is green")
+end)
+
+check("the vendor highlight can be turned off and on", function()
+    local buttonsBySlot, restoreWindow = installStubBagWindow()
+    SlashCmdList["INVENTORYVALUE"]("vendorglow")
+    local bordersWhileOff = countBorders(buttonsBySlot)
+    local settingWhileOff = InventoryValue.settings.vendorGlow
+    SlashCmdList["INVENTORYVALUE"]("vendorglow")
+    local bordersWhileOn = countBorders(buttonsBySlot)
+    restoreWindow()
+
+    expectEqual(settingWhileOff, false, "setting while off")
+    expectEqual(bordersWhileOff, 0, "borders while off")
+    expectEqual(bordersWhileOn > 0, true, "borders while on")
+end)
+
+check("closing the vendor window clears the borders", function()
+    local buttonsBySlot, restoreWindow = installStubBagWindow()
+    fireEvent("MERCHANT_SHOW")
+    local bordersWhileOpen = countBorders(buttonsBySlot)
+    fireEvent("MERCHANT_CLOSED")
+    local bordersAfterClose = countBorders(buttonsBySlot)
+    restoreWindow()
+
+    expectEqual(bordersWhileOpen > 0, true, "borders while open")
+    expectEqual(bordersAfterClose, 0, "borders after close")
 end)
 
 check("bag events in the same frame cause one refresh", function()

@@ -13,6 +13,8 @@ Container.lua
 Money.lua
 Exclusions.lua
 Valuation.lua
+Highlight.lua
+VendorGlow.lua
 Options.lua
 UI.lua
 Commands.lua

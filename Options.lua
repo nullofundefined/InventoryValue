@@ -1,35 +1,52 @@
 local _, InventoryValue = ...
 
--- A small window where the player picks which consumable categories count
--- toward the bag total. Everything not ticked is left out.
+-- A small window with the addon's choices: whether counted items get a green
+-- border at a vendor, and which consumable categories count toward the total.
+-- Everything not ticked in the category list is left out of the total.
 local Options = {}
 InventoryValue.Options = Options
 
 local FRAME_NAME = "InventoryValueOptionsFrame"
-local FRAME_WIDTH = 280
+local FRAME_WIDTH = 300
 local PADDING = 16
 local TITLE_HEIGHT = 30
 local HINT_HEIGHT = 44
 local ROW_HEIGHT = 26
 
 local optionsFrame = nil
+local vendorGlowCheckButton = nil
 local categoryCheckButtons = {}
 
-local function createCategoryRow(parentFrame, subclass, rowIndex)
-    local rowTop = -(PADDING + TITLE_HEIGHT + HINT_HEIGHT + (rowIndex - 1) * ROW_HEIGHT)
-
+-- A tick box with its text to the right. `rowTop` is the distance below the
+-- top of the window.
+local function createCheckRow(parentFrame, rowTop, labelText)
     local checkButton = CreateFrame("CheckButton", nil, parentFrame, "UICheckButtonTemplate")
-    checkButton:SetPoint("TOPLEFT", parentFrame, "TOPLEFT", PADDING, rowTop)
+    checkButton:SetPoint("TOPLEFT", parentFrame, "TOPLEFT", PADDING, -rowTop)
+
+    local rowLabel = parentFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    rowLabel:SetPoint("LEFT", checkButton, "RIGHT", 4, 0)
+    rowLabel:SetText(labelText)
+
+    return checkButton
+end
+
+local function createVendorGlowRow(parentFrame)
+    local rowTop = PADDING + TITLE_HEIGHT
+    local checkButton = createCheckRow(parentFrame, rowTop, "Highlight sellable items at vendors")
+    checkButton:SetScript("OnClick", function(self)
+        InventoryValue.VendorGlow:SetEnabled(self:GetChecked())
+    end)
+    return checkButton
+end
+
+local function createCategoryRow(parentFrame, subclass, rowIndex)
+    local rowTop = PADDING + TITLE_HEIGHT + ROW_HEIGHT + HINT_HEIGHT + (rowIndex - 1) * ROW_HEIGHT
+    local checkButton = createCheckRow(parentFrame, rowTop, subclass.name)
     checkButton.subclassId = subclass.id
     checkButton:SetScript("OnClick", function(self)
         InventoryValue.Exclusions:SetSubclassCounted(self.subclassId, self:GetChecked())
         InventoryValue.UI:Refresh()
     end)
-
-    local rowLabel = parentFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    rowLabel:SetPoint("LEFT", checkButton, "RIGHT", 4, 0)
-    rowLabel:SetText(subclass.name)
-
     categoryCheckButtons[#categoryCheckButtons + 1] = checkButton
 end
 
@@ -37,7 +54,8 @@ local function createOptionsFrame()
     local subclasses = InventoryValue.Exclusions:GetConsumableSubclasses()
 
     local frame = CreateFrame("Frame", FRAME_NAME, UIParent, "BasicFrameTemplateWithInset")
-    frame:SetSize(FRAME_WIDTH, PADDING * 2 + TITLE_HEIGHT + HINT_HEIGHT + #subclasses * ROW_HEIGHT)
+    frame:SetSize(FRAME_WIDTH,
+        PADDING * 2 + TITLE_HEIGHT + ROW_HEIGHT + HINT_HEIGHT + #subclasses * ROW_HEIGHT)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
     frame:SetMovable(true)
@@ -52,8 +70,10 @@ local function createOptionsFrame()
     title:SetPoint("TOP", frame, "TOP", 0, -PADDING)
     title:SetText("Inventory Value")
 
+    vendorGlowCheckButton = createVendorGlowRow(frame)
+
     local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    hint:SetPoint("TOPLEFT", frame, "TOPLEFT", PADDING, -(PADDING + TITLE_HEIGHT))
+    hint:SetPoint("TOPLEFT", frame, "TOPLEFT", PADDING, -(PADDING + TITLE_HEIGHT + ROW_HEIGHT + PADDING))
     hint:SetWidth(FRAME_WIDTH - PADDING * 2)
     hint:SetJustifyH("LEFT")
     hint:SetText("Ticked consumables count toward the bag total. Unticked ones are left out.")
@@ -66,6 +86,7 @@ local function createOptionsFrame()
 end
 
 local function showCurrentChoices()
+    vendorGlowCheckButton:SetChecked(InventoryValue.settings.vendorGlow)
     for _, checkButton in ipairs(categoryCheckButtons) do
         checkButton:SetChecked(InventoryValue.Exclusions:IsSubclassCounted(checkButton.subclassId))
     end
