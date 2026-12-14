@@ -7,6 +7,8 @@ local addonName, InventoryValue = ...
 --   * profession tools (the IDs below): kept to work with. The player can turn
 --     on counting them; by default they are left out.
 --   * items that are always ignored (the IDs below), with no setting.
+--   * items the player ignores from the options window (one list for the
+--     whole account).
 local Exclusions = {}
 InventoryValue.Exclusions = Exclusions
 
@@ -52,11 +54,45 @@ function Exclusions:IsExcluded(itemId, classID, subclassID)
         if PROFESSION_TOOL_ITEM_IDS[itemId] and not self:AreProfessionToolsCounted() then
             return true
         end
+        if InventoryValue.settings.ignoredItemIds[itemId] then
+            return true
+        end
     end
     if classID ~= CONSUMABLE_CLASS_ID then
         return false
     end
     return not self:IsSubclassCounted(subclassID)
+end
+
+-- Reads an item ID from an item link ("|Hitem:2901::::|h[Mining Pick]|h"), from
+-- "item:2901", or from a plain number. Returns nil for anything else.
+function Exclusions:ParseItemId(text)
+    if type(text) ~= "string" then
+        return nil
+    end
+    local itemIdText = text:match("item:(%d+)") or text:match("^%s*(%d+)%s*$")
+    return tonumber(itemIdText)
+end
+
+function Exclusions:AddIgnoredItem(itemId)
+    if type(itemId) ~= "number" then
+        error("InventoryValue: an ignored item needs a number as item ID", 2)
+    end
+    InventoryValue.settings.ignoredItemIds[itemId] = true
+end
+
+function Exclusions:RemoveIgnoredItem(itemId)
+    InventoryValue.settings.ignoredItemIds[itemId] = nil
+end
+
+-- The ignored item IDs, lowest first.
+function Exclusions:GetIgnoredItemIds()
+    local itemIds = {}
+    for itemId in pairs(InventoryValue.settings.ignoredItemIds) do
+        itemIds[#itemIds + 1] = itemId
+    end
+    table.sort(itemIds)
+    return itemIds
 end
 
 function Exclusions:AreProfessionToolsCounted()
@@ -106,5 +142,8 @@ InventoryValue:RegisterEvent("ADDON_LOADED", function(loadedAddonName)
     -- Core has already created the settings table (it is listed first in the .toc).
     if InventoryValue.settings.countedConsumableSubclasses == nil then
         InventoryValue.settings.countedConsumableSubclasses = {}
+    end
+    if InventoryValue.settings.ignoredItemIds == nil then
+        InventoryValue.settings.ignoredItemIds = {}
     end
 end)

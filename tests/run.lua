@@ -416,6 +416,50 @@ check("an item without an item ID is judged by its type only", function()
     expectEqual(InventoryValue.Exclusions:IsExcluded(nil, 0, 1), true, "no ID, potion")
 end)
 
+local IGNORED_LINK = "|cffffffff|Hitem:4242::::::::|h[Odd Trinket]|h|r"
+defineItem(IGNORED_LINK, "Odd Trinket", 900)
+
+check("an ignored item is left out of the total until it is removed", function()
+    InventoryValue.Exclusions:AddIgnoredItem(4242)
+    InventoryValue.Exclusions:AddIgnoredItem(4242)
+    local ignoredScan = scanBagWith({ { IGNORED_LINK, 1 }, { SWORD_LINK, 1 } })
+    local ignoredIds = InventoryValue.Exclusions:GetIgnoredItemIds()
+    InventoryValue.Exclusions:RemoveIgnoredItem(4242)
+    local restoredScan = scanBagWith({ { IGNORED_LINK, 1 }, { SWORD_LINK, 1 } })
+    expectEqual(ignoredScan.totalCopper, 50000, "total while ignored")
+    expectEqual(ignoredScan.excludedCount, 1, "excluded stacks")
+    expectEqual(#ignoredIds, 1, "adding twice keeps one entry")
+    expectEqual(restoredScan.totalCopper, 50900, "total after removing")
+end)
+
+check("ignored item IDs come back lowest first and live in the settings", function()
+    InventoryValue.Exclusions:AddIgnoredItem(30)
+    InventoryValue.Exclusions:AddIgnoredItem(10)
+    InventoryValue.Exclusions:AddIgnoredItem(20)
+    local ignoredIds = InventoryValue.Exclusions:GetIgnoredItemIds()
+    local isSaved = InventoryValue.settings.ignoredItemIds[20]
+    for _, itemId in ipairs({ 10, 20, 30 }) do
+        InventoryValue.Exclusions:RemoveIgnoredItem(itemId)
+    end
+    expectEqual(table.concat(ignoredIds, ","), "10,20,30", "order")
+    expectEqual(isSaved, true, "stored in the settings table")
+end)
+
+check("an item ID is read from links, item strings and numbers only", function()
+    expectEqual(InventoryValue.Exclusions:ParseItemId(IGNORED_LINK), 4242, "link")
+    expectEqual(InventoryValue.Exclusions:ParseItemId("item:4242"), 4242, "item string")
+    expectEqual(InventoryValue.Exclusions:ParseItemId(" 4242 "), 4242, "number")
+    expectEqual(InventoryValue.Exclusions:ParseItemId("mining pick"), nil, "text")
+    expectEqual(InventoryValue.Exclusions:ParseItemId(""), nil, "empty")
+    expectEqual(InventoryValue.Exclusions:ParseItemId(nil), nil, "nil")
+end)
+
+check("an ignored item needs a number as ID", function()
+    expectError(function()
+        InventoryValue.Exclusions:AddIgnoredItem("4242")
+    end, "number")
+end)
+
 check("items that are not consumables are never excluded", function()
     expectEqual(InventoryValue.Exclusions:IsExcluded(1234, 2, 1), false, "weapon")
     expectEqual(InventoryValue.Exclusions:IsExcluded(1235, 7, 5), false, "trade goods")
