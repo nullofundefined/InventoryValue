@@ -3,8 +3,13 @@ local _, InventoryValue = ...
 local Valuation = {}
 InventoryValue.Valuation = Valuation
 
--- Backpack plus the four equipped bag slots.
-local INVENTORY_BAG_IDS = { 0, 1, 2, 3, 4 }
+if type(Enum) ~= "table" or type(Enum.BagIndex) ~= "table"
+    or type(Enum.BagIndex.ReagentBag) ~= "number" then
+    error("InventoryValue: this client does not define Enum.BagIndex.ReagentBag")
+end
+
+-- Backpack, the four equipped bag slots, and the reagent bag slot.
+local INVENTORY_BAG_IDS = { 0, 1, 2, 3, 4, Enum.BagIndex.ReagentBag }
 
 -- Reads every item in the player's bags and adds up what a vendor would pay.
 -- Returns {

@@ -125,6 +125,8 @@ C_Container = {
 
 SlashCmdList = {}
 
+Enum = { BagIndex = { ReagentBag = 5 } }
+
 -- Timers do not run on their own; tests flush them to model the next frame.
 local pendingTimerCallbacks = {}
 
@@ -282,6 +284,14 @@ check("bag scan adds up vendor prices per stack", function()
     expectEqual(#scan.items, 2, "sellable stacks")
     expectEqual(scan.items[1].name, "Worn Sword", "most valuable stack first")
     expectEqual(scan.items[2].stackCopper, 20, "stack price is unit price times count")
+end)
+
+check("bag scan includes the reagent bag", function()
+    createBag(5, 36)
+    putItem(5, 1, SILVER_ITEM_LINK, 3)
+    local scan = InventoryValue.Valuation:ScanBags()
+    bags[5] = nil
+    expectEqual(scan.totalCopper, 50020 + 300, "total includes reagent bag stack")
 end)
 
 check("bag scan reports items without vendor value", function()
