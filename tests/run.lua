@@ -137,8 +137,8 @@ SlashCmdList = {}
 Enum = { ItemClass = { Consumable = 0 } }
 
 local consumableSubclassNames = {
-    [0] = "Other", [1] = "Potion", [2] = "Elixir", [3] = "Flask", [4] = "Scroll",
-    [5] = "Food & Drink", [6] = "Item Enhancement", [7] = "Bandage",
+    [0] = "Explosives", [1] = "Potions", [2] = "Elixirs", [3] = "Flasks", [4] = "Scrolls",
+    [5] = "Food & Drink", [6] = "Permanent", [7] = "Bandages", [8] = "Other",
 }
 
 function GetItemSubClassInfo(classID, subclassID)
@@ -364,7 +364,7 @@ check("subclass names come from C_Item when the client has no global lookup", fu
     local subclasses = InventoryValue.Exclusions:GetConsumableSubclasses()
     C_Item = nil
     GetItemSubClassInfo = globalLookup
-    expectEqual(#subclasses, 8, "listed subclasses")
+    expectEqual(#subclasses, 7, "listed subclasses")
 end)
 
 check("subclass lookup fails loudly when the client has none", function()
@@ -380,11 +380,14 @@ check("items that are not consumables are never excluded", function()
     expectEqual(InventoryValue.Exclusions:IsExcluded(7, 5), false, "trade goods")
 end)
 
-check("the options list names only subclasses the client names", function()
+check("the options list leaves out Permanent and Other", function()
     local subclasses = InventoryValue.Exclusions:GetConsumableSubclasses()
-    expectEqual(#subclasses, 8, "listed subclasses")
-    expectEqual(subclasses[2].name, "Potion", "second entry name")
+    expectEqual(#subclasses, 7, "listed subclasses")
+    expectEqual(subclasses[2].name, "Potions", "second entry name")
     expectEqual(subclasses[2].id, 1, "second entry id")
+    for _, subclass in ipairs(subclasses) do
+        expectEqual(subclass.name ~= "Permanent" and subclass.name ~= "Other", true, "offered " .. subclass.name)
+    end
 end)
 
 check("the options window lists categories and saves the choices", function()
@@ -413,7 +416,7 @@ check("the options window lists categories and saves the choices", function()
     InventoryValue.Options:Open()
     CreateFrame = originalCreateFrame
 
-    expectEqual(#checkButtons, 8, "one checkbox per category")
+    expectEqual(#checkButtons, 7, "one checkbox per category")
     expectEqual(checkButtons[2].checked, false, "potions start unticked")
 
     checkButtons[2]:SetChecked(true)

@@ -14,11 +14,12 @@ end
 
 local CONSUMABLE_CLASS_ID = Enum.ItemClass.Consumable
 
--- Consumable subclass ids the options list offers (0 = other consumables,
--- 1 = potion, 2 = elixir, 3 = flask, 4 = scroll, 5 = food and drink,
--- 6 = item enhancement, 7 = bandage, 8 = other). The client supplies the names.
-local FIRST_CONSUMABLE_SUBCLASS_ID = 0
-local LAST_CONSUMABLE_SUBCLASS_ID = 8
+-- The consumable subclasses the options window offers, in display order (as
+-- the client numbers them: 0 explosives, 1 potions, 2 elixirs, 3 flasks,
+-- 4 scrolls, 5 food and drink, 7 bandages). "Permanent" (6) and "Other" (8) are
+-- not offered because their names say too little about what they hold. They
+-- stay left out of the total, like any subclass that is not ticked.
+local OFFERED_SUBCLASS_IDS = { 0, 1, 2, 3, 4, 5, 7 }
 
 -- True when an item of this class and subclass is left out of the total. A
 -- consumable subclass the options list does not know is excluded too, so
@@ -53,7 +54,7 @@ function Exclusions:GetConsumableSubclasses()
     end
 
     local subclasses = {}
-    for subclassID = FIRST_CONSUMABLE_SUBCLASS_ID, LAST_CONSUMABLE_SUBCLASS_ID do
+    for _, subclassID in ipairs(OFFERED_SUBCLASS_IDS) do
         local subclassName = getSubclassName(CONSUMABLE_CLASS_ID, subclassID)
         if subclassName ~= nil then
             subclasses[#subclasses + 1] = { id = subclassID, name = subclassName }
