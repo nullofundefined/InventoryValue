@@ -1,0 +1,325 @@
+-- Unit tests for the InventoryValue addon. Runs under plain Lua 5.1+ with no
+-- game client:
+--   lua tests/run.lua        (from the InventoryValue folder)
+-- Loads the addon files in the order InventoryValue.toc lists them against
+-- stubbed game APIs, so a wrong load order fails here too.
+
+local ADDON_FOLDER = "."
+
+-- ---------------------------------------------------------------------------
+-- Game API stubs
+-- ---------------------------------------------------------------------------
+
+local registeredFrameEvents = {}
+local capturedEventScript = nil
+local createdFrames = {}
+local createdFontStrings = {}
+local chatLines = {}
+
+local function createStubFrame(frameName)
+    local stubFrame = { name = frameName, hidden = false }
+
+    function stubFrame:GetName()
+        return self.name
+    end
+    function stubFrame:RegisterEvent(eventName)
+        registeredFrameEvents[eventName] = true
+    end
+    function stubFrame:SetScript(scriptName, handler)
+        if scriptName == "OnEvent" then
+            capturedEventScript = handler
+        end
+    end
+    function stubFrame:CreateFontString()
+        local fontString = {}
+        function fontString:SetPoint() end
+        function fontString:SetJustifyH() end
+        function fontString:SetText(text)
+            self.text = text
+        end
+        createdFontStrings[#createdFontStrings + 1] = fontString
+        return fontString
+    end
+    function stubFrame:GetChildren()
+        return
+    end
+    function stubFrame:SetPoint() end
+    function stubFrame:SetWidth() end
+    function stubFrame:SetHeight() end
+    function stubFrame:Show()
+        self.hidden = false
+    end
+    function stubFrame:Hide()
+        self.hidden = true
+    end
+
+    createdFrames[#createdFrames + 1] = stubFrame
+    return stubFrame
+end
+
+function CreateFrame()
+    return createStubFrame(nil)
+end
+
+local itemDatabase = {}
+
+local function defineItem(itemLink, name, sellPrice)
+    itemDatabase[itemLink] = { name = name, sellPrice = sellPrice }
+end
+
+function GetItemInfo(itemLink)
+    local item = itemDatabase[itemLink]
+    if item == nil then
+        return nil
+    end
+    return item.name, itemLink, 2, 1, 1, "Trade Goods", "", 20, "", "", item.sellPrice
+end
+
+function print(message)
+    chatLines[#chatLines + 1] = tostring(message)
+end
+
+local bags = {}
+
+local function createBag(bagId, slotCount)
+    bags[bagId] = { slotCount = slotCount, slots = {} }
+end
+
+local function putItem(bagId, slotIndex, itemLink, count)
+    local bag = assert(bags[bagId], "bag " .. bagId .. " does not exist")
+    bag.slots[slotIndex] = { link = itemLink, count = count }
+end
+
+local function getBagSlot(bagId, slotIndex)
+    local bag = bags[bagId]
+    if bag == nil then
+        return nil
+    end
+    return bag.slots[slotIndex]
+end
+
+C_Container = {
+    GetContainerNumSlots = function(bagId)
+        local bag = bags[bagId]
+        if bag == nil then
+            return 0
+        end
+        return bag.slotCount
+    end,
+    GetContainerItemLink = function(bagId, slotIndex)
+        local slot = getBagSlot(bagId, slotIndex)
+        return slot and slot.link
+    end,
+    GetContainerItemInfo = function(bagId, slotIndex)
+        local slot = getBagSlot(bagId, slotIndex)
+        if slot == nil then
+            return nil
+        end
+        return { hyperlink = slot.link, stackCount = slot.count }
+    end,
+}
+
+SlashCmdList = {}
+
+-- ---------------------------------------------------------------------------
+-- Test harness
+-- ---------------------------------------------------------------------------
+
+local passedCount = 0
+local failedNames = {}
+
+local function check(testName, testFunction)
+    local succeeded, errorMessage = pcall(testFunction)
+    if succeeded then
+        passedCount = passedCount + 1
+    else
+        failedNames[#failedNames + 1] = testName .. ": " .. tostring(errorMessage)
+    end
+end
+
+local function expectEqual(actual, expected, description)
+    if actual ~= expected then
+        error(string.format("%s: expected %s, got %s",
+            description or "value", tostring(expected), tostring(actual)), 2)
+    end
+end
+
+local function expectError(functionToRun, expectedFragment)
+    local succeeded, errorMessage = pcall(functionToRun)
+    if succeeded then
+        error("expected an error containing '" .. expectedFragment .. "' but none was raised", 2)
+    end
+    if not tostring(errorMessage):find(expectedFragment, 1, true) then
+        error("error '" .. tostring(errorMessage) .. "' does not contain '" .. expectedFragment .. "'", 2)
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- Load the addon in TOC order
+-- ---------------------------------------------------------------------------
+
+local InventoryValue = {}
+
+local function loadAddon()
+    local tocFile = assert(io.open(ADDON_FOLDER .. "/InventoryValue.toc", "r"))
+    for line in tocFile:lines() do
+        line = line:gsub("%s+$", "")
+        if line ~= "" and not line:match("^#") then
+            local chunk = assert(loadfile(ADDON_FOLDER .. "/" .. line))
+            chunk("InventoryValue", InventoryValue)
+        end
+    end
+    tocFile:close()
+end
+
+loadAddon()
+
+local function fireEvent(eventName, ...)
+    assert(capturedEventScript ~= nil, "the addon did not set an OnEvent script")
+    capturedEventScript(nil, eventName, ...)
+end
+
+-- ---------------------------------------------------------------------------
+-- Fixtures
+-- ---------------------------------------------------------------------------
+
+local LINEN_CLOTH_LINK = "|cffffffff|Hitem:2589::::::::|h[Linen Cloth]|h|r"
+local SWORD_LINK = "|cff9d9d9d|Hitem:4567::::::::|h[Worn Sword]|h|r"
+local JUNK_LINK = "|cff9d9d9d|Hitem:7890::::::::|h[Broken Shell]|h|r"
+local UNKNOWN_LINK = "|cffffffff|Hitem:9999::::::::|h[Mystery Item]|h|r"
+local SILVER_ITEM_LINK = "|cffffffff|Hitem:1111::::::::|h[Silver Trinket]|h|r"
+
+defineItem(LINEN_CLOTH_LINK, "Linen Cloth", 1)
+defineItem(SWORD_LINK, "Worn Sword", 50000)
+defineItem(JUNK_LINK, "Broken Shell", 0)
+defineItem(SILVER_ITEM_LINK, "Silver Trinket", 100)
+
+createBag(0, 16)
+putItem(0, 1, LINEN_CLOTH_LINK, 20)
+putItem(0, 2, JUNK_LINK, 3)
+putItem(0, 3, UNKNOWN_LINK, 1)
+createBag(1, 16)
+putItem(1, 1, SWORD_LINK, 1)
+
+-- ---------------------------------------------------------------------------
+-- Tests
+-- ---------------------------------------------------------------------------
+
+check("addon registers its events", function()
+    expectEqual(registeredFrameEvents["ADDON_LOADED"], true, "ADDON_LOADED")
+    expectEqual(registeredFrameEvents["PLAYER_LOGIN"], true, "PLAYER_LOGIN")
+    expectEqual(registeredFrameEvents["BAG_UPDATE"], true, "BAG_UPDATE")
+end)
+
+check("money splits into gold, silver and copper", function()
+    local gold, silver, copper = InventoryValue.Money:ToParts(1234567)
+    expectEqual(gold, 123, "gold")
+    expectEqual(silver, 45, "silver")
+    expectEqual(copper, 67, "copper")
+end)
+
+check("money rejects negative amounts", function()
+    expectError(function()
+        InventoryValue.Money:ToParts(-1)
+    end, "non-negative")
+end)
+
+check("format short drops zero denominations", function()
+    expectEqual(InventoryValue.Money:FormatShort(0), "0c", "zero")
+    expectEqual(InventoryValue.Money:FormatShort(500), "5s", "silver only")
+    expectEqual(InventoryValue.Money:FormatShort(10000), "1g", "gold only")
+    expectEqual(InventoryValue.Money:FormatShort(50020), "5g 20c", "gold and copper")
+end)
+
+check("format number groups thousands", function()
+    expectEqual(InventoryValue.Money:FormatNumber(1234567), "1,234,567", "large number")
+    expectEqual(InventoryValue.Money:FormatNumber(999), "999", "small number")
+end)
+
+check("settings get defaults on addon load", function()
+    fireEvent("ADDON_LOADED", "InventoryValue")
+    expectEqual(InventoryValue.settings.showLabel, true, "showLabel default")
+end)
+
+check("bag scan adds up vendor prices per stack", function()
+    local scan = InventoryValue.Valuation:ScanBags()
+    expectEqual(scan.totalCopper, 50020, "total copper")
+    expectEqual(#scan.items, 2, "sellable stacks")
+    expectEqual(scan.items[1].name, "Worn Sword", "most valuable stack first")
+    expectEqual(scan.items[2].stackCopper, 20, "stack price is unit price times count")
+end)
+
+check("bag scan reports items without vendor value", function()
+    local scan = InventoryValue.Valuation:ScanBags()
+    expectEqual(scan.noVendorValueCount, 1, "no vendor value stacks")
+end)
+
+check("bag scan reports items whose data is not loaded", function()
+    local scan = InventoryValue.Valuation:ScanBags()
+    expectEqual(#scan.unknownLinks, 1, "unknown links")
+    expectEqual(scan.unknownLinks[1], UNKNOWN_LINK, "unknown link")
+end)
+
+check("bag money display gets a value label", function()
+    ContainerFrameCombinedBags = createStubFrame("ContainerFrameCombinedBags")
+    ContainerFrameCombinedBagsMoneyFrame = createStubFrame("ContainerFrameCombinedBagsMoneyFrame")
+    ContainerFrame1 = createStubFrame("ContainerFrame1")
+    ContainerFrame1MoneyFrame = createStubFrame("ContainerFrame1MoneyFrame")
+
+    fireEvent("PLAYER_LOGIN")
+
+    expectEqual(#createdFontStrings, 2, "one label per bag window")
+    local expectedText = InventoryValue.Money:FormatWithIcons(50020)
+    for _, fontString in ipairs(createdFontStrings) do
+        expectEqual(fontString.text, expectedText, "label text")
+    end
+end)
+
+check("label follows bag changes", function()
+    putItem(0, 4, SILVER_ITEM_LINK, 1)
+    fireEvent("BAG_UPDATE", 0)
+
+    local expectedText = InventoryValue.Money:FormatWithIcons(50120)
+    for _, fontString in ipairs(createdFontStrings) do
+        expectEqual(fontString.text, expectedText, "label text after bag update")
+    end
+end)
+
+check("slash command prints the bag total", function()
+    chatLines = {}
+    SlashCmdList["INVENTORYVALUE"]("")
+    local foundTotal = false
+    for _, line in ipairs(chatLines) do
+        if line:find("bag vendor value", 1, true) then
+            foundTotal = true
+        end
+    end
+    expectEqual(foundTotal, true, "total line printed")
+end)
+
+check("hide command hides the label", function()
+    SlashCmdList["INVENTORYVALUE"]("hide")
+    expectEqual(InventoryValue.settings.showLabel, false, "setting")
+
+    local checkedButtons = 0
+    for _, frame in ipairs(createdFrames) do
+        if frame.label ~= nil then
+            expectEqual(frame.hidden, true, "button hidden")
+            checkedButtons = checkedButtons + 1
+        end
+    end
+    expectEqual(checkedButtons, 2, "checked buttons")
+end)
+
+-- ---------------------------------------------------------------------------
+-- Summary
+-- ---------------------------------------------------------------------------
+
+if #failedNames > 0 then
+    io.write(string.format("%d passed, %d failed\n", passedCount, #failedNames))
+    for _, failure in ipairs(failedNames) do
+        io.write("FAIL " .. failure .. "\n")
+    end
+    os.exit(1)
+end
+io.write(string.format("%d tests passed\n", passedCount))

@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: Inventory Value
+## Notes: Shows the vendor value of the items in your bags next to your money.
+## Author: zer0
+## Version: 0.1.0
+## SavedVariables: InventoryValueDB
+
+# Interface 16001 matches the Journal addon and is unverified on WoW Forever.
+# Confirm in game with: /dump select(4, GetBuildInfo())
+
+Core.lua
+Container.lua
+Money.lua
+Valuation.lua
+UI.lua
+Commands.lua
