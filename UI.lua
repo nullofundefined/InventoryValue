@@ -159,7 +159,9 @@ UI.RequestRefresh = requestRefresh
 -- whose data finished loading. Both only ask for a refresh; they are merged.
 InventoryValue:RegisterEvent("BAG_UPDATE", requestRefresh)
 InventoryValue:RegisterEvent("GET_ITEM_INFO_RECEIVED", requestRefresh)
--- Opening a profession updates which reagents are protected.
+-- Protected tools and reagents depend on the player's professions and recipes.
+-- Protection reads its recipe data first (it registered these events earlier),
+-- and the refresh waits for the next frame.
 InventoryValue:RegisterEvent("TRADE_SKILL_LIST_UPDATE", requestRefresh)
--- Learning or dropping a profession changes which tools are protected.
+InventoryValue:RegisterEvent("NEW_RECIPE_LEARNED", requestRefresh)
 InventoryValue:RegisterEvent("SKILL_LINES_CHANGED", requestRefresh)

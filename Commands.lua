@@ -100,7 +100,6 @@ end
 -- Shows what the addon detected, to check the client's profession data.
 local function printProfessions()
     local knownSkillLines = InventoryValue.Protection:GetKnownSkillLines()
-    local cachedCounts = InventoryValue.Protection:GetCachedReagentCounts()
     local skillLineIds = {}
     for skillLineId in pairs(knownSkillLines) do
         skillLineIds[#skillLineIds + 1] = skillLineId
@@ -108,11 +107,14 @@ local function printProfessions()
     table.sort(skillLineIds)
     if #skillLineIds == 0 then
         printLine("no professions detected.")
+    else
+        printLine("profession ids: " .. table.concat(skillLineIds, ", "))
     end
-    for _, skillLineId in ipairs(skillLineIds) do
-        printLine(string.format("profession %d: %d reagents remembered", skillLineId, cachedCounts[skillLineId] or 0))
-    end
-    printLine("open each profession window once so its reagents are remembered.")
+
+    local knownRecipeCount = InventoryValue.Protection:RememberKnownRecipeReagents()
+    printLine(string.format("%d known recipes read, %d reagents protected.",
+        knownRecipeCount, InventoryValue.Protection:GetRememberedReagentCount()))
+    InventoryValue.UI:Refresh()
 end
 
 local subcommands = {

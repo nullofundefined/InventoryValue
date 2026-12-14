@@ -146,24 +146,27 @@ function GetProfessionInfo(index)
     return "Profession", "", 1, 300, 0, 0, playerSkillLines[index]
 end
 
-local openProfession = { professionID = 0, recipes = {} }
+-- Recipes the client lists, by recipe id; `knownRecipeIds` are the ones the
+-- player has learned (IsPlayerSpell is how the addon tells them apart).
+local listedRecipes = {}
+local knownRecipeIds = {}
+
+function IsPlayerSpell(spellId)
+    return knownRecipeIds[spellId] == true
+end
 
 C_TradeSkillUI = {
-    GetBaseProfessionInfo = function() return { professionID = openProfession.professionID } end,
     GetAllRecipeIDs = function()
         local recipeIds = {}
-        for recipeId in pairs(openProfession.recipes) do
+        for recipeId in pairs(listedRecipes) do
             recipeIds[#recipeIds + 1] = recipeId
         end
         table.sort(recipeIds)
         return recipeIds
     end,
-    GetRecipeInfo = function(recipeId)
-        return { learned = openProfession.recipes[recipeId].learned }
-    end,
     GetRecipeSchematic = function(recipeId)
         local reagents = {}
-        for _, itemId in ipairs(openProfession.recipes[recipeId].reagentItemIds) do
+        for _, itemId in ipairs(listedRecipes[recipeId]) do
             reagents[#reagents + 1] = { itemID = itemId }
         end
         return { reagentSlotSchematics = { { reagents = reagents } } }
@@ -510,25 +513,34 @@ check("a profession tool is protected only for a player with that profession", f
     end)
 end)
 
-check("opening a profession protects the reagents of known recipes", function()
-    openProfession = { professionID = 186, recipes = {
-        [1] = { learned = true, reagentItemIds = { 2771 } },
-        [2] = { learned = false, reagentItemIds = { 1111 } },
-    } }
-    fireEvent("TRADE_SKILL_LIST_UPDATE")
+check("reagents of known recipes are protected without opening a profession", function()
+    listedRecipes = { [10] = { 2771 }, [11] = { 1111 } }
+    knownRecipeIds = { [10] = true }
+    fireEvent("SKILL_LINES_CHANGED")
+    flushTimers()
 
     withBags(singleBag({ { TIN_ORE_LINK, 5 }, { SILVER_ITEM_LINK, 1 } }), function()
         local scan = InventoryValue.Valuation:ScanBags()
         expectEqual(scan.protectedCount, 1, "only the known recipe's reagent is protected")
         expectEqual(scan.removalCandidate.name, "Silver Trinket", "candidate")
     end)
-    expectEqual(InventoryValue.Protection:GetCachedReagentCounts()[186], 1, "remembered reagents")
+    expectEqual(InventoryValue.Protection:GetRememberedReagentCount(), 1, "remembered reagents")
 end)
 
-check("an empty recipe list does not erase remembered reagents", function()
-    openProfession = { professionID = 186, recipes = {} }
+check("a later read with fewer recipes keeps remembered reagents", function()
+    listedRecipes = {}
+    knownRecipeIds = {}
     fireEvent("TRADE_SKILL_LIST_UPDATE")
-    expectEqual(InventoryValue.Protection:GetCachedReagentCounts()[186], 1, "remembered reagents")
+    flushTimers()
+    expectEqual(InventoryValue.Protection:GetRememberedReagentCount(), 1, "remembered reagents")
+end)
+
+check("learning a recipe adds its reagents", function()
+    listedRecipes = { [10] = { 2771 }, [12] = { 3333 } }
+    knownRecipeIds = { [10] = true, [12] = true }
+    fireEvent("NEW_RECIPE_LEARNED", 12)
+    flushTimers()
+    expectEqual(InventoryValue.Protection:GetRememberedReagentCount(), 2, "remembered reagents")
 end)
 
 check("protect and unprotect commands change what is suggested", function()

@@ -3,8 +3,9 @@ local addonName, InventoryValue = ...
 -- Decides which items the player needs and must never be suggested for removal:
 --   1. items the player protected by hand,
 --   2. tools of a profession the player has (ProfessionTools.lua),
---   3. reagents of recipes the player knows, remembered from the last time the
---      profession window was open (the client only exposes recipes then).
+--   3. reagents of recipes the player knows. They are read from the client's
+--      recipe data (no profession window needed) and remembered per character,
+--      so a reagent stays protected even if a later read returns fewer recipes.
 local Protection = {}
 InventoryValue.Protection = Protection
 
@@ -56,17 +57,9 @@ function Protection:GetKnownSkillLines()
     return knownSkillLines
 end
 
-local function isCachedReagent(itemId)
-    local reagentsBySkillLine = InventoryValueDB.reagentCache[getCharacterKey()]
-    if reagentsBySkillLine == nil then
-        return false
-    end
-    for _, reagentItemIds in pairs(reagentsBySkillLine) do
-        if reagentItemIds[itemId] then
-            return true
-        end
-    end
-    return false
+local function isRememberedReagent(itemId)
+    local rememberedReagents = InventoryValueDB.knownRecipeReagents[getCharacterKey()]
+    return rememberedReagents ~= nil and rememberedReagents[itemId] == true
 end
 
 -- Pass a snapshot from GetKnownSkillLines so a whole bag scan asks the client
@@ -79,7 +72,7 @@ function Protection:IsProtected(itemId, knownSkillLines)
     if toolSkillLine ~= nil and knownSkillLines[toolSkillLine] then
         return true
     end
-    return isCachedReagent(itemId)
+    return isRememberedReagent(itemId)
 end
 
 function Protection:SetManuallyProtected(itemId, isProtected)
@@ -99,59 +92,45 @@ function Protection:GetManuallyProtectedItemIds()
     return itemIds
 end
 
--- Number of remembered reagents per profession, for the diagnostic command.
-function Protection:GetCachedReagentCounts()
-    local counts = {}
-    local reagentsBySkillLine = InventoryValueDB.reagentCache[getCharacterKey()] or {}
-    for skillLineId, reagentItemIds in pairs(reagentsBySkillLine) do
-        local reagentCount = 0
-        for _ in pairs(reagentItemIds) do
-            reagentCount = reagentCount + 1
-        end
-        counts[skillLineId] = reagentCount
+-- Number of reagents remembered for this character, for the diagnostic command.
+function Protection:GetRememberedReagentCount()
+    local reagentCount = 0
+    for _ in pairs(InventoryValueDB.knownRecipeReagents[getCharacterKey()] or {}) do
+        reagentCount = reagentCount + 1
     end
-    return counts
+    return reagentCount
 end
 
--- Reads the reagents of every recipe the player knows in the open profession
--- window and remembers them for that profession.
-function Protection:CacheOpenProfession()
-    requireFunction(C_TradeSkillUI and C_TradeSkillUI.GetBaseProfessionInfo,
-        "C_TradeSkillUI.GetBaseProfessionInfo")
-    requireFunction(C_TradeSkillUI.GetAllRecipeIDs, "C_TradeSkillUI.GetAllRecipeIDs")
-    requireFunction(C_TradeSkillUI.GetRecipeInfo, "C_TradeSkillUI.GetRecipeInfo")
+-- Adds the reagents of every recipe the client lists that the player knows.
+-- Reagents are only ever added: the client may list just some professions'
+-- recipes at a given moment, and that must not make earlier ones unprotected.
+-- Returns how many known recipes were read, for the diagnostic command.
+function Protection:RememberKnownRecipeReagents()
+    requireFunction(IsPlayerSpell, "IsPlayerSpell")
+    requireFunction(C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs,
+        "C_TradeSkillUI.GetAllRecipeIDs")
     requireFunction(C_TradeSkillUI.GetRecipeSchematic, "C_TradeSkillUI.GetRecipeSchematic")
 
-    local professionInfo = C_TradeSkillUI.GetBaseProfessionInfo()
-    local skillLineId = professionInfo and professionInfo.professionID
-    if skillLineId == nil or skillLineId == 0 then
-        return
+    local characterKey = getCharacterKey()
+    if InventoryValueDB.knownRecipeReagents[characterKey] == nil then
+        InventoryValueDB.knownRecipeReagents[characterKey] = {}
     end
+    local rememberedReagents = InventoryValueDB.knownRecipeReagents[characterKey]
 
-    local reagentItemIds = {}
+    local knownRecipeCount = 0
     for _, recipeId in ipairs(C_TradeSkillUI.GetAllRecipeIDs()) do
-        local recipeInfo = C_TradeSkillUI.GetRecipeInfo(recipeId)
-        if recipeInfo ~= nil and recipeInfo.learned then
+        if IsPlayerSpell(recipeId) then
+            knownRecipeCount = knownRecipeCount + 1
             local schematic = C_TradeSkillUI.GetRecipeSchematic(recipeId, false)
             for _, reagentSlot in ipairs(schematic.reagentSlotSchematics) do
                 for _, reagent in ipairs(reagentSlot.reagents) do
-                    reagentItemIds[reagent.itemID] = true
+                    rememberedReagents[reagent.itemID] = true
                 end
             end
         end
     end
-
-    -- The recipe list can be empty while the window is still loading; the
-    -- client sends another update when it is ready.
-    if next(reagentItemIds) == nil then
-        return
-    end
-
-    local characterKey = getCharacterKey()
-    if InventoryValueDB.reagentCache[characterKey] == nil then
-        InventoryValueDB.reagentCache[characterKey] = {}
-    end
-    InventoryValueDB.reagentCache[characterKey][skillLineId] = reagentItemIds
+    self.lastKnownRecipeCount = knownRecipeCount
+    return knownRecipeCount
 end
 
 InventoryValue:RegisterEvent("ADDON_LOADED", function(loadedAddonName)
@@ -161,11 +140,21 @@ InventoryValue:RegisterEvent("ADDON_LOADED", function(loadedAddonName)
     if InventoryValueDB.protectedItems == nil then
         InventoryValueDB.protectedItems = {}
     end
-    if InventoryValueDB.reagentCache == nil then
-        InventoryValueDB.reagentCache = {}
+    if InventoryValueDB.knownRecipeReagents == nil then
+        InventoryValueDB.knownRecipeReagents = {}
     end
+    -- Replaced by knownRecipeReagents, which is not split by profession.
+    InventoryValueDB.reagentCache = nil
 end)
 
-InventoryValue:RegisterEvent("TRADE_SKILL_LIST_UPDATE", function()
-    Protection:CacheOpenProfession()
+-- The recipe list can be incomplete right after login, and it changes when a
+-- profession window opens or a recipe is learned. Each event asks for a read,
+-- and the reads in one frame are merged.
+local requestReagentRead = InventoryValue.Scheduler:CreateCoalescedTask(function()
+    Protection:RememberKnownRecipeReagents()
 end)
+
+InventoryValue:RegisterEvent("PLAYER_LOGIN", requestReagentRead)
+InventoryValue:RegisterEvent("TRADE_SKILL_LIST_UPDATE", requestReagentRead)
+InventoryValue:RegisterEvent("NEW_RECIPE_LEARNED", requestReagentRead)
+InventoryValue:RegisterEvent("SKILL_LINES_CHANGED", requestReagentRead)
