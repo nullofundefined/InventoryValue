@@ -80,7 +80,7 @@ function UI:ShowTooltip(ownerFrame)
         GameTooltip:AddLine(string.format("%d items still loading", #scan.unknownLinks), 0.8, 0.8, 0.8)
     end
     if scan.excludedCount > 0 then
-        GameTooltip:AddLine(string.format("%d consumable stacks left out", scan.excludedCount), 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(string.format("%d stacks left out of the total", scan.excludedCount), 0.8, 0.8, 0.8)
     end
     GameTooltip:AddLine("Click to choose what counts", 0.5, 0.8, 1)
     GameTooltip:Show()

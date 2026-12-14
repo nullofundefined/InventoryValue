@@ -19,8 +19,8 @@ function Container:GetNumSlots(bagId)
     return containerApi.GetContainerNumSlots(bagId) or 0
 end
 
--- Returns { link = itemLink, count = stackSize } for an occupied slot, or nil
--- for an empty one.
+-- Returns { link = itemLink, count = stackSize, itemId = number or nil } for an
+-- occupied slot, or nil for an empty one.
 function Container:GetItem(bagId, slotIndex)
     local itemInfo, legacyStackCount = containerApi.GetContainerItemInfo(bagId, slotIndex)
     if itemInfo == nil then
@@ -45,5 +45,8 @@ function Container:GetItem(bagId, slotIndex)
     if type(stackCount) ~= "number" or stackCount < 1 then
         error("InventoryValue: container item has an invalid stack count")
     end
-    return { link = itemLink, count = stackCount }
+    -- Item links hold the item ID as "item:<id>". Other links (for example
+    -- caged pets) have none, so the ID is nil for them.
+    local itemId = tonumber(itemLink:match("item:(%d+)"))
+    return { link = itemLink, count = stackCount, itemId = itemId }
 end

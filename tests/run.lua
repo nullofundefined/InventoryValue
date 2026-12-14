@@ -380,9 +380,45 @@ check("subclass lookup fails loudly when the client has none", function()
     expectEqual(succeeded, false, "lookup succeeded")
 end)
 
+local SLEEPING_BAG_LINK = "|cffffffff|Hitem:211527::::::::|h[Cozy Sleeping Bag]|h|r"
+local MINING_PICK_LINK = "|cffffffff|Hitem:2901::::::::|h[Mining Pick]|h|r"
+defineItem(SLEEPING_BAG_LINK, "Cozy Sleeping Bag", 17)
+defineItem(MINING_PICK_LINK, "Mining Pick", 5)
+
+check("the Cozy Sleeping Bag is always left out", function()
+    local scan = scanBagWith({ { SLEEPING_BAG_LINK, 1 }, { SWORD_LINK, 1 } })
+    InventoryValue.Exclusions:SetProfessionToolsCounted(true)
+    local scanWithToolsCounted = scanBagWith({ { SLEEPING_BAG_LINK, 1 } })
+    InventoryValue.Exclusions:SetProfessionToolsCounted(false)
+    expectEqual(scan.totalCopper, 50000, "total")
+    expectEqual(scan.excludedCount, 1, "excluded stacks")
+    expectEqual(scanWithToolsCounted.totalCopper, 0, "total when tools are counted")
+end)
+
+check("profession tools are left out unless the player counts them", function()
+    local ignoredScan = scanBagWith({ { MINING_PICK_LINK, 1 }, { SWORD_LINK, 1 } })
+    InventoryValue.Exclusions:SetProfessionToolsCounted(true)
+    local countedScan = scanBagWith({ { MINING_PICK_LINK, 1 }, { SWORD_LINK, 1 } })
+    InventoryValue.Exclusions:SetProfessionToolsCounted(false)
+    expectEqual(ignoredScan.totalCopper, 50000, "total with tools ignored")
+    expectEqual(ignoredScan.excludedCount, 1, "excluded stacks")
+    expectEqual(countedScan.totalCopper, 50005, "total with tools counted")
+end)
+
+check("every listed tool is left out by default", function()
+    for _, toolId in ipairs({ 2901, 5956, 6219, 10498, 7005, 6256, 6365, 6367 }) do
+        expectEqual(InventoryValue.Exclusions:IsExcluded(toolId, 2, 1), true, "tool " .. toolId)
+    end
+end)
+
+check("an item without an item ID is judged by its type only", function()
+    expectEqual(InventoryValue.Exclusions:IsExcluded(nil, 2, 1), false, "no ID, weapon")
+    expectEqual(InventoryValue.Exclusions:IsExcluded(nil, 0, 1), true, "no ID, potion")
+end)
+
 check("items that are not consumables are never excluded", function()
-    expectEqual(InventoryValue.Exclusions:IsExcluded(2, 1), false, "weapon")
-    expectEqual(InventoryValue.Exclusions:IsExcluded(7, 5), false, "trade goods")
+    expectEqual(InventoryValue.Exclusions:IsExcluded(1234, 2, 1), false, "weapon")
+    expectEqual(InventoryValue.Exclusions:IsExcluded(1235, 7, 5), false, "trade goods")
 end)
 
 check("the options list leaves out Permanent and Other", function()
@@ -421,15 +457,24 @@ check("the options window lists categories and saves the choices", function()
     InventoryValue.Options:Open()
     CreateFrame = originalCreateFrame
 
-    expectEqual(#checkButtons, 8, "one vendor checkbox plus one per category")
+    expectEqual(#checkButtons, 9, "two toggles plus one checkbox per category")
     expectEqual(checkButtons[1].checked, true, "vendor highlight starts ticked")
-    expectEqual(checkButtons[3].checked, false, "potions start unticked")
+    expectEqual(checkButtons[2].checked, false, "profession tools start unticked")
+    expectEqual(checkButtons[4].checked, false, "potions start unticked")
 
-    checkButtons[3]:SetChecked(true)
-    checkButtons[3].scripts["OnClick"](checkButtons[3])
+    checkButtons[4]:SetChecked(true)
+    checkButtons[4].scripts["OnClick"](checkButtons[4])
     local isCountedAfterTick = InventoryValue.Exclusions:IsSubclassCounted(1)
-    checkButtons[3]:SetChecked(false)
-    checkButtons[3].scripts["OnClick"](checkButtons[3])
+    checkButtons[4]:SetChecked(false)
+    checkButtons[4].scripts["OnClick"](checkButtons[4])
+
+    checkButtons[2]:SetChecked(true)
+    checkButtons[2].scripts["OnClick"](checkButtons[2])
+    local areToolsCountedAfterTick = InventoryValue.Exclusions:AreProfessionToolsCounted()
+    checkButtons[2]:SetChecked(false)
+    checkButtons[2].scripts["OnClick"](checkButtons[2])
+    expectEqual(areToolsCountedAfterTick, true, "ticking counts tools")
+    expectEqual(InventoryValue.Exclusions:AreProfessionToolsCounted(), false, "unticking ignores tools")
 
     checkButtons[1]:SetChecked(false)
     checkButtons[1].scripts["OnClick"](checkButtons[1])

@@ -1,8 +1,9 @@
 local _, InventoryValue = ...
 
--- A small window with the addon's choices: whether counted items get a green
--- border at a vendor, and which consumable categories count toward the total.
--- Everything not ticked in the category list is left out of the total.
+-- A small window with the addon's choices: whether counted items glow green at
+-- a vendor, whether profession tools count, and which consumable categories
+-- count toward the total. Everything not ticked in the category list is left
+-- out of the total.
 local Options = {}
 InventoryValue.Options = Options
 
@@ -12,9 +13,12 @@ local PADDING = 16
 local TITLE_HEIGHT = 30
 local HINT_HEIGHT = 44
 local ROW_HEIGHT = 26
+-- Tick boxes above the hint: the vendor glow and the profession tools.
+local TOGGLE_ROW_COUNT = 2
 
 local optionsFrame = nil
 local vendorGlowCheckButton = nil
+local professionToolsCheckButton = nil
 local categoryCheckButtons = {}
 
 -- A tick box with its text to the right. `rowTop` is the distance below the
@@ -39,8 +43,18 @@ local function createVendorGlowRow(parentFrame)
     return checkButton
 end
 
+local function createProfessionToolsRow(parentFrame)
+    local rowTop = PADDING + TITLE_HEIGHT + ROW_HEIGHT
+    local checkButton = createCheckRow(parentFrame, rowTop, "Count profession tools")
+    checkButton:SetScript("OnClick", function(self)
+        InventoryValue.Exclusions:SetProfessionToolsCounted(self:GetChecked())
+        InventoryValue.UI:Refresh()
+    end)
+    return checkButton
+end
+
 local function createCategoryRow(parentFrame, subclass, rowIndex)
-    local rowTop = PADDING + TITLE_HEIGHT + ROW_HEIGHT + HINT_HEIGHT + (rowIndex - 1) * ROW_HEIGHT
+    local rowTop = PADDING + TITLE_HEIGHT + TOGGLE_ROW_COUNT * ROW_HEIGHT + HINT_HEIGHT + (rowIndex - 1) * ROW_HEIGHT
     local checkButton = createCheckRow(parentFrame, rowTop, subclass.name)
     checkButton.subclassId = subclass.id
     checkButton:SetScript("OnClick", function(self)
@@ -55,7 +69,7 @@ local function createOptionsFrame()
 
     local frame = CreateFrame("Frame", FRAME_NAME, UIParent, "BasicFrameTemplateWithInset")
     frame:SetSize(FRAME_WIDTH,
-        PADDING * 2 + TITLE_HEIGHT + ROW_HEIGHT + HINT_HEIGHT + #subclasses * ROW_HEIGHT)
+        PADDING * 2 + TITLE_HEIGHT + TOGGLE_ROW_COUNT * ROW_HEIGHT + HINT_HEIGHT + #subclasses * ROW_HEIGHT)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
     frame:SetMovable(true)
@@ -71,9 +85,10 @@ local function createOptionsFrame()
     title:SetText("Inventory Value")
 
     vendorGlowCheckButton = createVendorGlowRow(frame)
+    professionToolsCheckButton = createProfessionToolsRow(frame)
 
     local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    hint:SetPoint("TOPLEFT", frame, "TOPLEFT", PADDING, -(PADDING + TITLE_HEIGHT + ROW_HEIGHT + PADDING))
+    hint:SetPoint("TOPLEFT", frame, "TOPLEFT", PADDING, -(PADDING + TITLE_HEIGHT + TOGGLE_ROW_COUNT * ROW_HEIGHT + PADDING))
     hint:SetWidth(FRAME_WIDTH - PADDING * 2)
     hint:SetJustifyH("LEFT")
     hint:SetText("Ticked consumables count toward the bag total. Unticked ones are left out.")
@@ -87,6 +102,7 @@ end
 
 local function showCurrentChoices()
     vendorGlowCheckButton:SetChecked(InventoryValue.settings.vendorGlow)
+    professionToolsCheckButton:SetChecked(InventoryValue.Exclusions:AreProfessionToolsCounted())
     for _, checkButton in ipairs(categoryCheckButtons) do
         checkButton:SetChecked(InventoryValue.Exclusions:IsSubclassCounted(checkButton.subclassId))
     end

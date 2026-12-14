@@ -28,12 +28,18 @@ Enable **Inventory Value** on the addon list, then reload the UI.
 - Consumables (potions, elixirs, flasks, food, scrolls, ...) are left out of the
   total by default, since they are meant to be used, not sold. Click the total
   (or run `/iv options`) to tick the consumable categories you do want counted.
+- Profession tools (Mining Pick, Skinning Knife, Blacksmith Hammer, Arclight
+  Spanner, Gyromatic Micro-Adjustor, Fishing Pole, Strong Fishing Pole, Big
+  Iron Fishing Pole) are also left out. Tick "Count profession tools" in
+  `/iv options` to count them. The list is by item ID, so other tools need
+  their ID added in `Exclusions.lua`.
+- The Cozy Sleeping Bag is always left out.
 - Commands:
   - `/iv` - print the total, stack counts and your five most valuable stacks
   - `/iv show` / `/iv hide` - show or hide the label
   - `/iv refresh` - recompute now
-  - `/iv options` - choose which consumable categories count, and whether
-    sellable items are highlighted at vendors
+  - `/iv options` - choose which consumable categories count, whether
+    profession tools count, and whether sellable items glow at vendors
   - `/iv vendorglow` - turn the vendor highlight on or off
 
 The total updates on every bag change (`BAG_UPDATE`), and only counts items a

@@ -1,9 +1,12 @@
 local addonName, InventoryValue = ...
 
--- Decides which items are left out of the bag total. Today that is the
--- consumable item class (potions, elixirs, flasks, food and so on): the player
--- keeps them to use, not to sell. The player chooses which consumable
--- categories (item subclasses) DO count; by default none do.
+-- Decides which items are left out of the bag total:
+--   * consumables (potions, elixirs, flasks, food and so on): the player keeps
+--     them to use, not to sell. The player chooses which consumable categories
+--     (item subclasses) DO count; by default none do.
+--   * profession tools (the IDs below): kept to work with. The player can turn
+--     on counting them; by default they are left out.
+--   * items that are always ignored (the IDs below), with no setting.
 local Exclusions = {}
 InventoryValue.Exclusions = Exclusions
 
@@ -14,6 +17,22 @@ end
 
 local CONSUMABLE_CLASS_ID = Enum.ItemClass.Consumable
 
+-- Item IDs the player confirmed in the game.
+local ALWAYS_IGNORED_ITEM_IDS = {
+    [211527] = true, -- Cozy Sleeping Bag
+}
+
+local PROFESSION_TOOL_ITEM_IDS = {
+    [2901] = true,  -- Mining Pick
+    [5956] = true,  -- Blacksmith Hammer
+    [6219] = true,  -- Arclight Spanner
+    [10498] = true, -- Gyromatic Micro-Adjustor
+    [7005] = true,  -- Skinning Knife
+    [6256] = true,  -- Fishing Pole
+    [6365] = true,  -- Strong Fishing Pole
+    [6367] = true,  -- Big Iron Fishing Pole
+}
+
 -- The consumable subclasses the options window offers, in display order (as
 -- the client numbers them: 0 explosives, 1 potions, 2 elixirs, 3 flasks,
 -- 4 scrolls, 5 food and drink, 7 bandages). "Permanent" (6) and "Other" (8) are
@@ -21,14 +40,31 @@ local CONSUMABLE_CLASS_ID = Enum.ItemClass.Consumable
 -- stay left out of the total, like any subclass that is not ticked.
 local OFFERED_SUBCLASS_IDS = { 0, 1, 2, 3, 4, 5, 7 }
 
--- True when an item of this class and subclass is left out of the total. A
--- consumable subclass the options list does not know is excluded too, so
--- "all consumables are excluded" holds for any subclass the client adds.
-function Exclusions:IsExcluded(classID, subclassID)
+-- True when the item is left out of the total. `itemId` may be nil for a link
+-- that has no item ID. A consumable subclass the options list does not know is
+-- excluded too, so "all consumables are excluded" holds for any subclass the
+-- client adds.
+function Exclusions:IsExcluded(itemId, classID, subclassID)
+    if itemId ~= nil then
+        if ALWAYS_IGNORED_ITEM_IDS[itemId] then
+            return true
+        end
+        if PROFESSION_TOOL_ITEM_IDS[itemId] and not self:AreProfessionToolsCounted() then
+            return true
+        end
+    end
     if classID ~= CONSUMABLE_CLASS_ID then
         return false
     end
     return not self:IsSubclassCounted(subclassID)
+end
+
+function Exclusions:AreProfessionToolsCounted()
+    return InventoryValue.settings.countProfessionTools == true
+end
+
+function Exclusions:SetProfessionToolsCounted(isCounted)
+    InventoryValue.settings.countProfessionTools = isCounted
 end
 
 function Exclusions:IsSubclassCounted(subclassID)

@@ -15,7 +15,7 @@ local function printSummary()
     end
 
     if scan.excludedCount > 0 then
-        printLine(string.format("%d consumable stacks are left out. /iv options changes that.",
+        printLine(string.format("%d stacks are left out of the total. /iv options changes that.",
             scan.excludedCount))
     end
 
