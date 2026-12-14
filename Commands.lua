@@ -48,6 +48,7 @@ local subcommands = {
 
 local USAGE = "usage: /iv [show | hide | refresh]"
 
+SLASH_INVENTORYVALUE1 = "/iv"
 SlashCmdList["INVENTORYVALUE"] = function(input)
     local subcommandName = input:match("^%s*(%S*)")
     if subcommandName == "" then
