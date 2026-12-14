@@ -101,6 +101,35 @@ function Protection:GetRememberedReagentCount()
     return reagentCount
 end
 
+local function getRememberedReagents()
+    local characterKey = getCharacterKey()
+    if InventoryValueDB.knownRecipeReagents[characterKey] == nil then
+        InventoryValueDB.knownRecipeReagents[characterKey] = {}
+    end
+    return InventoryValueDB.knownRecipeReagents[characterKey]
+end
+
+local function rememberRecipeReagents(rememberedReagents, recipeId)
+    local schematic = C_TradeSkillUI.GetRecipeSchematic(recipeId, false)
+    -- The client has no recipe data for a profession it has not loaded.
+    if schematic == nil then
+        return
+    end
+    for _, reagentSlot in ipairs(schematic.reagentSlotSchematics) do
+        for _, reagent in ipairs(reagentSlot.reagents) do
+            rememberedReagents[reagent.itemID] = true
+        end
+    end
+end
+
+-- Remembers the reagents of one recipe the player just learned. Unlike the
+-- full read, this does not depend on the recipe's profession being loaded.
+function Protection:RememberLearnedRecipeReagents(recipeId)
+    requireFunction(C_TradeSkillUI and C_TradeSkillUI.GetRecipeSchematic,
+        "C_TradeSkillUI.GetRecipeSchematic")
+    rememberRecipeReagents(getRememberedReagents(), recipeId)
+end
+
 -- Adds the reagents of every recipe the client lists that the player knows.
 -- Reagents are only ever added: the client may list just some professions'
 -- recipes at a given moment, and that must not make earlier ones unprotected.
@@ -111,22 +140,13 @@ function Protection:RememberKnownRecipeReagents()
         "C_TradeSkillUI.GetAllRecipeIDs")
     requireFunction(C_TradeSkillUI.GetRecipeSchematic, "C_TradeSkillUI.GetRecipeSchematic")
 
-    local characterKey = getCharacterKey()
-    if InventoryValueDB.knownRecipeReagents[characterKey] == nil then
-        InventoryValueDB.knownRecipeReagents[characterKey] = {}
-    end
-    local rememberedReagents = InventoryValueDB.knownRecipeReagents[characterKey]
+    local rememberedReagents = getRememberedReagents()
 
     local knownRecipeCount = 0
     for _, recipeId in ipairs(C_TradeSkillUI.GetAllRecipeIDs()) do
         if IsPlayerSpell(recipeId) then
             knownRecipeCount = knownRecipeCount + 1
-            local schematic = C_TradeSkillUI.GetRecipeSchematic(recipeId, false)
-            for _, reagentSlot in ipairs(schematic.reagentSlotSchematics) do
-                for _, reagent in ipairs(reagentSlot.reagents) do
-                    rememberedReagents[reagent.itemID] = true
-                end
-            end
+            rememberRecipeReagents(rememberedReagents, recipeId)
         end
     end
     self.lastKnownRecipeCount = knownRecipeCount
@@ -156,5 +176,8 @@ end)
 
 InventoryValue:RegisterEvent("PLAYER_LOGIN", requestReagentRead)
 InventoryValue:RegisterEvent("TRADE_SKILL_LIST_UPDATE", requestReagentRead)
-InventoryValue:RegisterEvent("NEW_RECIPE_LEARNED", requestReagentRead)
+InventoryValue:RegisterEvent("NEW_RECIPE_LEARNED", function(recipeId)
+    Protection:RememberLearnedRecipeReagents(recipeId)
+    requestReagentRead()
+end)
 InventoryValue:RegisterEvent("SKILL_LINES_CHANGED", requestReagentRead)

@@ -543,6 +543,27 @@ check("learning a recipe adds its reagents", function()
     expectEqual(InventoryValue.Protection:GetRememberedReagentCount(), 2, "remembered reagents")
 end)
 
+check("a learned recipe is read even when the client does not list it", function()
+    listedRecipes = { [20] = { 4444 } }
+    knownRecipeIds = {}
+    local before = InventoryValue.Protection:GetRememberedReagentCount()
+    -- Recipe 20 is in the schematic data but not in the (empty) listing.
+    C_TradeSkillUI.GetAllRecipeIDs = function() return {} end
+    fireEvent("NEW_RECIPE_LEARNED", 20)
+    flushTimers()
+    expectEqual(InventoryValue.Protection:GetRememberedReagentCount(), before + 1, "remembered reagents")
+end)
+
+check("a learned recipe the client has no data for is skipped", function()
+    local before = InventoryValue.Protection:GetRememberedReagentCount()
+    local originalSchematic = C_TradeSkillUI.GetRecipeSchematic
+    C_TradeSkillUI.GetRecipeSchematic = function() return nil end
+    fireEvent("NEW_RECIPE_LEARNED", 21)
+    flushTimers()
+    C_TradeSkillUI.GetRecipeSchematic = originalSchematic
+    expectEqual(InventoryValue.Protection:GetRememberedReagentCount(), before, "remembered reagents")
+end)
+
 check("protect and unprotect commands change what is suggested", function()
     withBags(singleBag({ { LINEN_CLOTH_LINK, 1 }, { SILVER_ITEM_LINK, 1 } }), function()
         SlashCmdList["INVENTORYVALUE"]("protect " .. LINEN_CLOTH_LINK)
