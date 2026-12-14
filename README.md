@@ -38,8 +38,12 @@ The addon logic runs without the game against stubbed APIs:
 lua tests/run.lua
 ```
 
-(Run from this folder. Any Lua 5.1+ interpreter works; on this machine
-`fengari` from `ClassBuff/node_modules/.bin` can run it.)
+(Run from this folder.) Without a Lua interpreter, the same tests run through
+fengari with Node:
+
+```
+NODE_PATH=../ClassBuff/node_modules node tests/run.js
+```
 
 ## Unverified assumptions
 

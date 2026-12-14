@@ -178,16 +178,29 @@ end
 
 local InventoryValue = {}
 
+-- A host may provide ReadAddonFile (tests/run.js does under fengari); plain Lua
+-- falls back to io.open.
+local function readAddonFile(relativePath)
+    if ReadAddonFile ~= nil then
+        return ReadAddonFile(relativePath)
+    end
+    local file = assert(io.open(relativePath, "r"))
+    local contents = file:read("*a")
+    file:close()
+    return contents
+end
+
+local loadString = loadstring or load
+
 local function loadAddon()
-    local tocFile = assert(io.open(ADDON_FOLDER .. "/InventoryValue.toc", "r"))
-    for line in tocFile:lines() do
+    local tocContents = readAddonFile(ADDON_FOLDER .. "/InventoryValue.toc")
+    for line in tocContents:gmatch("[^\r\n]+") do
         line = line:gsub("%s+$", "")
         if line ~= "" and not line:match("^#") then
-            local chunk = assert(loadfile(ADDON_FOLDER .. "/" .. line))
+            local chunk = assert(loadString(readAddonFile(ADDON_FOLDER .. "/" .. line), "@" .. line))
             chunk("InventoryValue", InventoryValue)
         end
     end
-    tocFile:close()
 end
 
 loadAddon()
@@ -366,6 +379,6 @@ if #failedNames > 0 then
     for _, failure in ipairs(failedNames) do
         io.write("FAIL " .. failure .. "\n")
     end
-    os.exit(1)
+    error("InventoryValue: tests failed", 0)
 end
 io.write(string.format("%d tests passed\n", passedCount))
