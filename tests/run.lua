@@ -127,6 +127,49 @@ SlashCmdList = {}
 
 NUM_CONTAINER_FRAMES = 13
 
+function UnitName() return "Tester" end
+function GetRealmName() return "Forever" end
+
+-- Profession stubs. GetProfessions returns slot indexes, GetProfessionInfo
+-- returns the skill line as its 7th value, like the real client.
+local playerSkillLines = {}
+
+function GetProfessions()
+    local indexes = {}
+    for index = 1, #playerSkillLines do
+        indexes[index] = index
+    end
+    return indexes[1], indexes[2], nil, indexes[3], nil
+end
+
+function GetProfessionInfo(index)
+    return "Profession", "", 1, 300, 0, 0, playerSkillLines[index]
+end
+
+local openProfession = { professionID = 0, recipes = {} }
+
+C_TradeSkillUI = {
+    GetBaseProfessionInfo = function() return { professionID = openProfession.professionID } end,
+    GetAllRecipeIDs = function()
+        local recipeIds = {}
+        for recipeId in pairs(openProfession.recipes) do
+            recipeIds[#recipeIds + 1] = recipeId
+        end
+        table.sort(recipeIds)
+        return recipeIds
+    end,
+    GetRecipeInfo = function(recipeId)
+        return { learned = openProfession.recipes[recipeId].learned }
+    end,
+    GetRecipeSchematic = function(recipeId)
+        local reagents = {}
+        for _, itemId in ipairs(openProfession.recipes[recipeId].reagentItemIds) do
+            reagents[#reagents + 1] = { itemID = itemId }
+        end
+        return { reagentSlotSchematics = { { reagents = reagents } } }
+    end,
+}
+
 -- Timers do not run on their own; tests flush them to model the next frame.
 local pendingTimerCallbacks = {}
 
@@ -430,6 +473,84 @@ check("highlight glows only the suggested slot and clears afterwards", function(
     expectEqual(glowedAfterApply.target, true, "suggested slot glows")
     expectEqual(glowedAfterApply.other, false, "other slot does not glow")
     expectEqual(glowedAfterClear, false, "glow cleared")
+end)
+
+local MINING_PICK_LINK = "|cffffffff|Hitem:2901::::::::|h[Mining Pick]|h|r"
+local TIN_ORE_LINK = "|cffffffff|Hitem:2771::::::::|h[Tin Ore]|h|r"
+defineItem(MINING_PICK_LINK, "Mining Pick", 5)
+defineItem(TIN_ORE_LINK, "Tin Ore", 3)
+
+local function singleBag(items)
+    local bagItems = {}
+    for slotIndex, stack in ipairs(items) do
+        bagItems[slotIndex] = stack
+    end
+    return { [0] = { slotCount = #items, items = bagItems } }
+end
+
+check("item ids are read from links and plain numbers", function()
+    expectEqual(InventoryValue.Protection:ParseItemId(MINING_PICK_LINK), 2901, "from link")
+    expectEqual(InventoryValue.Protection:ParseItemId("item:2901"), 2901, "from item string")
+    expectEqual(InventoryValue.Protection:ParseItemId(" 2901 "), 2901, "from number")
+    expectEqual(InventoryValue.Protection:ParseItemId("pick"), nil, "from text")
+end)
+
+check("a profession tool is protected only for a player with that profession", function()
+    withBags(singleBag({ { MINING_PICK_LINK, 1 }, { SILVER_ITEM_LINK, 1 } }), function()
+        playerSkillLines = {}
+        local withoutProfession = InventoryValue.Valuation:ScanBags()
+        expectEqual(withoutProfession.removalCandidate.name, "Mining Pick", "unprotected candidate")
+
+        playerSkillLines = { 186 }
+        local withProfession = InventoryValue.Valuation:ScanBags()
+        playerSkillLines = {}
+        expectEqual(withProfession.protectedCount, 1, "protected count")
+        expectEqual(withProfession.removalCandidate.name, "Silver Trinket", "candidate skips the pick")
+        expectEqual(withProfession.totalCopper, 105, "protected items still count toward the total")
+    end)
+end)
+
+check("opening a profession protects the reagents of known recipes", function()
+    openProfession = { professionID = 186, recipes = {
+        [1] = { learned = true, reagentItemIds = { 2771 } },
+        [2] = { learned = false, reagentItemIds = { 1111 } },
+    } }
+    fireEvent("TRADE_SKILL_LIST_UPDATE")
+
+    withBags(singleBag({ { TIN_ORE_LINK, 5 }, { SILVER_ITEM_LINK, 1 } }), function()
+        local scan = InventoryValue.Valuation:ScanBags()
+        expectEqual(scan.protectedCount, 1, "only the known recipe's reagent is protected")
+        expectEqual(scan.removalCandidate.name, "Silver Trinket", "candidate")
+    end)
+    expectEqual(InventoryValue.Protection:GetCachedReagentCounts()[186], 1, "remembered reagents")
+end)
+
+check("an empty recipe list does not erase remembered reagents", function()
+    openProfession = { professionID = 186, recipes = {} }
+    fireEvent("TRADE_SKILL_LIST_UPDATE")
+    expectEqual(InventoryValue.Protection:GetCachedReagentCounts()[186], 1, "remembered reagents")
+end)
+
+check("protect and unprotect commands change what is suggested", function()
+    withBags(singleBag({ { LINEN_CLOTH_LINK, 1 }, { SILVER_ITEM_LINK, 1 } }), function()
+        SlashCmdList["INVENTORYVALUE"]("protect " .. LINEN_CLOTH_LINK)
+        local protectedScan = InventoryValue.Valuation:ScanBags()
+        expectEqual(protectedScan.removalCandidate.name, "Silver Trinket", "candidate while protected")
+
+        SlashCmdList["INVENTORYVALUE"]("unprotect 2589")
+        local unprotectedScan = InventoryValue.Valuation:ScanBags()
+        expectEqual(unprotectedScan.removalCandidate.name, "Linen Cloth", "candidate after unprotect")
+    end)
+end)
+
+check("everything protected means nothing is suggested", function()
+    withBags(singleBag({ { MINING_PICK_LINK, 1 } }), function()
+        playerSkillLines = { 186 }
+        local scan = InventoryValue.Valuation:ScanBags()
+        playerSkillLines = {}
+        expectEqual(scan.isFull, true, "isFull")
+        expectEqual(scan.removalCandidate, nil, "candidate")
+    end)
 end)
 
 check("bag scan reports items without vendor value", function()

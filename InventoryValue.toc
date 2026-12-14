@@ -12,6 +12,8 @@ Core.lua
 Scheduler.lua
 Container.lua
 Money.lua
+ProfessionTools.lua
+Protection.lua
 Valuation.lua
 Highlight.lua
 UI.lua

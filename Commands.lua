@@ -14,6 +14,9 @@ local function printSummary()
             #scan.unknownLinks))
     end
 
+    if scan.protectedCount > 0 then
+        printLine(string.format("%d stacks are protected and never suggested.", scan.protectedCount))
+    end
     if scan.removalCandidate ~= nil then
         local candidate = scan.removalCandidate
         printLine(string.format("bags full. lowest value to remove: %dx %s - %s",
@@ -49,8 +52,75 @@ local function toggleHighlight()
     end
 end
 
+local function requireItemId(argument, commandName)
+    local itemId = InventoryValue.Protection:ParseItemId(argument)
+    if itemId == nil then
+        printLine("usage: /iv " .. commandName .. " <item link or item id>  (shift-click an item to paste its link)")
+    end
+    return itemId
+end
+
+local function describeItem(itemId)
+    local itemName = GetItemInfo(itemId)
+    return string.format("%s (%d)", itemName or "unknown item", itemId)
+end
+
+local function protectItem(argument)
+    local itemId = requireItemId(argument, "protect")
+    if itemId == nil then
+        return
+    end
+    InventoryValue.Protection:SetManuallyProtected(itemId, true)
+    InventoryValue.UI:Refresh()
+    printLine("protected " .. describeItem(itemId))
+end
+
+local function unprotectItem(argument)
+    local itemId = requireItemId(argument, "unprotect")
+    if itemId == nil then
+        return
+    end
+    InventoryValue.Protection:SetManuallyProtected(itemId, false)
+    InventoryValue.UI:Refresh()
+    printLine("no longer protected by hand: " .. describeItem(itemId))
+end
+
+local function listProtectedItems()
+    local itemIds = InventoryValue.Protection:GetManuallyProtectedItemIds()
+    if #itemIds == 0 then
+        printLine("no items protected by hand.")
+        return
+    end
+    printLine("protected by hand:")
+    for _, itemId in ipairs(itemIds) do
+        printLine("  " .. describeItem(itemId))
+    end
+end
+
+-- Shows what the addon detected, to check the client's profession data.
+local function printProfessions()
+    local knownSkillLines = InventoryValue.Protection:GetKnownSkillLines()
+    local cachedCounts = InventoryValue.Protection:GetCachedReagentCounts()
+    local skillLineIds = {}
+    for skillLineId in pairs(knownSkillLines) do
+        skillLineIds[#skillLineIds + 1] = skillLineId
+    end
+    table.sort(skillLineIds)
+    if #skillLineIds == 0 then
+        printLine("no professions detected.")
+    end
+    for _, skillLineId in ipairs(skillLineIds) do
+        printLine(string.format("profession %d: %d reagents remembered", skillLineId, cachedCounts[skillLineId] or 0))
+    end
+    printLine("open each profession window once so its reagents are remembered.")
+end
+
 local subcommands = {
     highlight = toggleHighlight,
+    protect = protectItem,
+    unprotect = unprotectItem,
+    protected = listProtectedItems,
+    professions = printProfessions,
     value = printSummary,
     refresh = function()
         InventoryValue.UI:Refresh()
@@ -64,11 +134,11 @@ local subcommands = {
     end,
 }
 
-local USAGE = "usage: /iv [show | hide | refresh | highlight]"
+local USAGE = "usage: /iv [show | hide | refresh | highlight | protect <item> | unprotect <item> | protected | professions]"
 
 SLASH_INVENTORYVALUE1 = "/iv"
 SlashCmdList["INVENTORYVALUE"] = function(input)
-    local subcommandName = input:match("^%s*(%S*)")
+    local subcommandName, argument = input:match("^%s*(%S*)%s*(.-)%s*$")
     if subcommandName == "" then
         printSummary()
         return
@@ -78,5 +148,5 @@ SlashCmdList["INVENTORYVALUE"] = function(input)
         printLine(USAGE)
         return
     end
-    subcommand()
+    subcommand(argument)
 end

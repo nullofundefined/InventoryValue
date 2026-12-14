@@ -76,6 +76,9 @@ function UI:ShowTooltip(ownerFrame)
     if #scan.unknownLinks > 0 then
         GameTooltip:AddLine(string.format("%d items still loading", #scan.unknownLinks), 0.8, 0.8, 0.8)
     end
+    if scan.protectedCount > 0 then
+        GameTooltip:AddLine(string.format("%d protected stacks (never suggested)", scan.protectedCount), 0.8, 0.8, 0.8)
+    end
     local removalCandidate = scan.removalCandidate
     if removalCandidate ~= nil then
         GameTooltip:AddLine(string.format("Bags full. Lowest value: %dx %s (%s)",
@@ -156,3 +159,7 @@ UI.RequestRefresh = requestRefresh
 -- whose data finished loading. Both only ask for a refresh; they are merged.
 InventoryValue:RegisterEvent("BAG_UPDATE", requestRefresh)
 InventoryValue:RegisterEvent("GET_ITEM_INFO_RECEIVED", requestRefresh)
+-- Opening a profession updates which reagents are protected.
+InventoryValue:RegisterEvent("TRADE_SKILL_LIST_UPDATE", requestRefresh)
+-- Learning or dropping a profession changes which tools are protected.
+InventoryValue:RegisterEvent("SKILL_LINES_CHANGED", requestRefresh)
