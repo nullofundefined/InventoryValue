@@ -126,6 +126,7 @@ C_Container = {
 SlashCmdList = {}
 
 Enum = { BagIndex = { ReagentBag = 5 } }
+NUM_CONTAINER_FRAMES = 13
 
 -- Timers do not run on their own; tests flush them to model the next frame.
 local pendingTimerCallbacks = {}
@@ -292,6 +293,172 @@ check("bag scan includes the reagent bag", function()
     local scan = InventoryValue.Valuation:ScanBags()
     bags[5] = nil
     expectEqual(scan.totalCopper, 50020 + 300, "total includes reagent bag stack")
+end)
+
+-- Runs `body` against a temporary set of bags, then restores the shared ones.
+-- `layout` maps bagId -> { slotCount = n, items = { [slotIndex] = { link, count } } }.
+local function withBags(layout, body)
+    local savedBags = {}
+    for bagId, bag in pairs(bags) do
+        savedBags[bagId] = bag
+    end
+    for bagId in pairs(savedBags) do
+        bags[bagId] = nil
+    end
+    for bagId, bagLayout in pairs(layout) do
+        createBag(bagId, bagLayout.slotCount)
+        for slotIndex, stack in pairs(bagLayout.items) do
+            putItem(bagId, slotIndex, stack[1], stack[2])
+        end
+    end
+
+    local succeeded, errorMessage = pcall(body)
+
+    for bagId in pairs(bags) do
+        bags[bagId] = nil
+    end
+    for bagId, bag in pairs(savedBags) do
+        bags[bagId] = bag
+    end
+    if not succeeded then
+        error(errorMessage, 0)
+    end
+end
+
+check("full bags suggest the lowest value stack", function()
+    withBags({ [0] = { slotCount = 4, items = {
+        [1] = { SWORD_LINK, 1 },
+        [2] = { LINEN_CLOTH_LINK, 20 },
+        [3] = { JUNK_LINK, 3 },
+        [4] = { SILVER_ITEM_LINK, 1 },
+    } } }, function()
+        local scan = InventoryValue.Valuation:ScanBags()
+        expectEqual(scan.isFull, true, "isFull")
+        expectEqual(scan.removalCandidate.name, "Linen Cloth", "candidate name")
+        expectEqual(scan.removalCandidate.bagId, 0, "candidate bag")
+        expectEqual(scan.removalCandidate.slotIndex, 2, "candidate slot")
+    end)
+end)
+
+check("bags with an empty slot suggest nothing", function()
+    withBags({ [0] = { slotCount = 3, items = {
+        [1] = { SWORD_LINK, 1 },
+        [2] = { LINEN_CLOTH_LINK, 20 },
+    } } }, function()
+        local scan = InventoryValue.Valuation:ScanBags()
+        expectEqual(scan.isFull, false, "isFull")
+        expectEqual(scan.removalCandidate, nil, "candidate")
+    end)
+end)
+
+check("an empty reagent bag slot means the bags are not full", function()
+    withBags({
+        [0] = { slotCount = 1, items = { [1] = { SWORD_LINK, 1 } } },
+        [5] = { slotCount = 2, items = { [1] = { SILVER_ITEM_LINK, 1 } } },
+    }, function()
+        local scan = InventoryValue.Valuation:ScanBags()
+        expectEqual(scan.isFull, false, "isFull")
+    end)
+end)
+
+check("the suggestion can come from the reagent bag", function()
+    withBags({
+        [0] = { slotCount = 1, items = { [1] = { SWORD_LINK, 1 } } },
+        [5] = { slotCount = 1, items = { [1] = { SILVER_ITEM_LINK, 1 } } },
+    }, function()
+        local scan = InventoryValue.Valuation:ScanBags()
+        expectEqual(scan.removalCandidate.bagId, 5, "candidate bag")
+    end)
+end)
+
+check("items without vendor value are never suggested", function()
+    withBags({ [0] = { slotCount = 2, items = {
+        [1] = { JUNK_LINK, 1 },
+        [2] = { SWORD_LINK, 1 },
+    } } }, function()
+        local scan = InventoryValue.Valuation:ScanBags()
+        expectEqual(scan.isFull, true, "isFull")
+        expectEqual(scan.removalCandidate.name, "Worn Sword", "candidate name")
+    end)
+end)
+
+check("full bags with nothing sellable suggest nothing", function()
+    withBags({ [0] = { slotCount = 1, items = { [1] = { JUNK_LINK, 1 } } } }, function()
+        local scan = InventoryValue.Valuation:ScanBags()
+        expectEqual(scan.isFull, true, "isFull")
+        expectEqual(scan.removalCandidate, nil, "candidate")
+    end)
+end)
+
+check("equal value stacks suggest the earlier slot", function()
+    withBags({ [0] = { slotCount = 2, items = {
+        [1] = { SILVER_ITEM_LINK, 1 },
+        [2] = { SILVER_ITEM_LINK, 1 },
+    } } }, function()
+        local scan = InventoryValue.Valuation:ScanBags()
+        expectEqual(scan.removalCandidate.slotIndex, 1, "candidate slot")
+    end)
+end)
+
+local function createStubItemButton(bagId, slotIndex)
+    local itemButton = { glowShown = false }
+    function itemButton:GetBagID() return bagId end
+    function itemButton:GetID() return slotIndex end
+    function itemButton:GetWidth() return 37 end
+    function itemButton:GetHeight() return 37 end
+    function itemButton:CreateTexture()
+        local glow = {}
+        function glow:SetTexture() end
+        function glow:SetBlendMode() end
+        function glow:SetVertexColor() end
+        function glow:SetPoint() end
+        function glow:SetSize() end
+        function glow:Show() itemButton.glowShown = true end
+        function glow:Hide() itemButton.glowShown = false end
+        function glow:CreateAnimationGroup()
+            local group = {}
+            function group:SetLooping() end
+            function group:Play() end
+            function group:Stop() end
+            function group:CreateAnimation()
+                local animation = {}
+                function animation:SetFromAlpha() end
+                function animation:SetToAlpha() end
+                function animation:SetDuration() end
+                return animation
+            end
+            return group
+        end
+        return glow
+    end
+    return itemButton
+end
+
+check("highlight glows only the suggested slot and clears afterwards", function()
+    local targetButton = createStubItemButton(0, 2)
+    local otherButton = createStubItemButton(0, 1)
+    local bagFrame = createStubFrame("ContainerFrameCombinedBags")
+    function bagFrame:IsShown() return true end
+    function bagFrame:EnumerateValidItems()
+        local buttons = { otherButton, targetButton }
+        local position = 0
+        return function()
+            position = position + 1
+            return position <= #buttons and position or nil, buttons[position]
+        end
+    end
+    local savedFrame = ContainerFrameCombinedBags
+    ContainerFrameCombinedBags = bagFrame
+
+    InventoryValue.Highlight:Apply({ bagId = 0, slotIndex = 2 })
+    local glowedAfterApply = { target = targetButton.glowShown, other = otherButton.glowShown }
+    InventoryValue.Highlight:Apply(nil)
+    local glowedAfterClear = targetButton.glowShown
+
+    ContainerFrameCombinedBags = savedFrame
+    expectEqual(glowedAfterApply.target, true, "suggested slot glows")
+    expectEqual(glowedAfterApply.other, false, "other slot does not glow")
+    expectEqual(glowedAfterClear, false, "glow cleared")
 end)
 
 check("bag scan reports items without vendor value", function()

@@ -13,5 +13,6 @@ Scheduler.lua
 Container.lua
 Money.lua
 Valuation.lua
+Highlight.lua
 UI.lua
 Commands.lua
