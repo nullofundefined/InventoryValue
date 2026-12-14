@@ -46,13 +46,15 @@ end
 -- The categories the options window lists, as { { id = number, name = string }, ... }.
 -- A subclass the client has no name for is not offered.
 function Exclusions:GetConsumableSubclasses()
-    if type(GetItemSubClassInfo) ~= "function" then
-        error("InventoryValue: this client does not provide GetItemSubClassInfo")
+    -- Current clients keep this lookup in C_Item; older ones have a global.
+    local getSubclassName = C_Item and C_Item.GetItemSubClassInfo or GetItemSubClassInfo
+    if type(getSubclassName) ~= "function" then
+        error("InventoryValue: this client provides neither C_Item.GetItemSubClassInfo nor GetItemSubClassInfo")
     end
 
     local subclasses = {}
     for subclassID = FIRST_CONSUMABLE_SUBCLASS_ID, LAST_CONSUMABLE_SUBCLASS_ID do
-        local subclassName = GetItemSubClassInfo(CONSUMABLE_CLASS_ID, subclassID)
+        local subclassName = getSubclassName(CONSUMABLE_CLASS_ID, subclassID)
         if subclassName ~= nil then
             subclasses[#subclasses + 1] = { id = subclassID, name = subclassName }
         end

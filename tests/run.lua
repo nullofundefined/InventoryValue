@@ -357,6 +357,24 @@ check("a consumable subclass the list does not know is excluded", function()
     expectEqual(scan.excludedCount, 1, "excluded stacks")
 end)
 
+check("subclass names come from C_Item when the client has no global lookup", function()
+    local globalLookup = GetItemSubClassInfo
+    GetItemSubClassInfo = nil
+    C_Item = { GetItemSubClassInfo = globalLookup }
+    local subclasses = InventoryValue.Exclusions:GetConsumableSubclasses()
+    C_Item = nil
+    GetItemSubClassInfo = globalLookup
+    expectEqual(#subclasses, 8, "listed subclasses")
+end)
+
+check("subclass lookup fails loudly when the client has none", function()
+    local globalLookup = GetItemSubClassInfo
+    GetItemSubClassInfo = nil
+    local succeeded = pcall(function() InventoryValue.Exclusions:GetConsumableSubclasses() end)
+    GetItemSubClassInfo = globalLookup
+    expectEqual(succeeded, false, "lookup succeeded")
+end)
+
 check("items that are not consumables are never excluded", function()
     expectEqual(InventoryValue.Exclusions:IsExcluded(2, 1), false, "weapon")
     expectEqual(InventoryValue.Exclusions:IsExcluded(7, 5), false, "trade goods")
