@@ -21,8 +21,10 @@ Enable **Inventory Value** on the addon list, then reload the UI.
 - Open your bags: the total vendor value appears inside the footer bar at the
   bottom of the bag window, opposite your money.
 - While a vendor window is open, every bag item that counts toward the total
-  gets a steady green glow. Consumables you left out, and items with no
-  vendor price, get none. The glow goes away when you close the vendor.
+  gets a steady green glow and a small gold coin on its top right corner.
+  Consumables you left out, and items with no vendor price, get neither. Both
+  go away when you close the vendor. `/iv options` turns the glow and the coin
+  on or off, each on its own.
 - Hover the total for a short summary (sellable stacks, items without vendor
   value, consumables left out, items still loading).
 - Consumables (potions, elixirs, flasks, food, scrolls, ...) are left out of the

@@ -34,6 +34,7 @@ end)
 local DEFAULT_SETTINGS = {
     showLabel = true,
     vendorGlow = true,
+    vendorCoin = true,
     countProfessionTools = false,
 }
 

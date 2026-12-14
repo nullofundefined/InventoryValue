@@ -1,7 +1,7 @@
 local _, InventoryValue = ...
 
--- A small window with the addon's choices: whether counted items glow green at
--- a vendor, whether profession tools count, and which consumable categories
+-- A small window with the addon's choices: whether counted items glow green and
+-- show a coin at a vendor, whether profession tools count, and which consumable categories
 -- count toward the total, and which single items to ignore (IgnoreList.lua).
 -- Everything not ticked in the category list is left out of the total.
 local Options = {}
@@ -14,11 +14,13 @@ local TITLE_HEIGHT = 30
 local HINT_HEIGHT = 44
 local ROW_HEIGHT = 26
 local SECTION_GAP = 12
--- Tick boxes above the hint: the vendor glow and the profession tools.
-local TOGGLE_ROW_COUNT = 2
+-- Tick boxes above the hint: the vendor glow, the vendor coin and the
+-- profession tools.
+local TOGGLE_ROW_COUNT = 3
 
 local optionsFrame = nil
 local vendorGlowCheckButton = nil
+local vendorCoinCheckButton = nil
 local professionToolsCheckButton = nil
 local categoryCheckButtons = {}
 
@@ -44,8 +46,17 @@ local function createVendorGlowRow(parentFrame)
     return checkButton
 end
 
-local function createProfessionToolsRow(parentFrame)
+local function createVendorCoinRow(parentFrame)
     local rowTop = PADDING + TITLE_HEIGHT + ROW_HEIGHT
+    local checkButton = createCheckRow(parentFrame, rowTop, "Show a coin on sellable items at vendors")
+    checkButton:SetScript("OnClick", function(self)
+        InventoryValue.VendorGlow:SetCoinEnabled(self:GetChecked())
+    end)
+    return checkButton
+end
+
+local function createProfessionToolsRow(parentFrame)
+    local rowTop = PADDING + TITLE_HEIGHT + 2 * ROW_HEIGHT
     local checkButton = createCheckRow(parentFrame, rowTop, "Count profession tools")
     checkButton:SetScript("OnClick", function(self)
         InventoryValue.Exclusions:SetProfessionToolsCounted(self:GetChecked())
@@ -88,6 +99,7 @@ local function createOptionsFrame()
     title:SetText("Inventory Value")
 
     vendorGlowCheckButton = createVendorGlowRow(frame)
+    vendorCoinCheckButton = createVendorCoinRow(frame)
     professionToolsCheckButton = createProfessionToolsRow(frame)
 
     local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -107,6 +119,7 @@ end
 
 local function showCurrentChoices()
     vendorGlowCheckButton:SetChecked(InventoryValue.settings.vendorGlow)
+    vendorCoinCheckButton:SetChecked(InventoryValue.settings.vendorCoin)
     professionToolsCheckButton:SetChecked(InventoryValue.Exclusions:AreProfessionToolsCounted())
     for _, checkButton in ipairs(categoryCheckButtons) do
         checkButton:SetChecked(InventoryValue.Exclusions:IsSubclassCounted(checkButton.subclassId))

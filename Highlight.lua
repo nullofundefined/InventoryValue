@@ -1,7 +1,8 @@
 local _, InventoryValue = ...
 
--- Draws a steady green glow around chosen bag slots, in whichever bag windows
--- are open. It only draws; the caller decides which slots and when.
+-- Marks chosen bag slots in whichever bag windows are open: a steady green glow
+-- around the slot, and a small gold coin on its top right corner. It only
+-- draws; the caller decides which slots, which marks and when.
 local Highlight = {}
 InventoryValue.Highlight = Highlight
 
@@ -9,6 +10,11 @@ local COMBINED_BAGS_FRAME_NAME = "ContainerFrameCombinedBags"
 local GLOW_RED = 0.1
 local GLOW_GREEN = 1
 local GLOW_BLUE = 0.2
+
+local COIN_TEXTURE = "Interface\\MoneyFrame\\UI-GoldIcon"
+local COIN_SIZE = 14
+local COIN_INSET = 2
+local COIN_DRAW_SUBLEVEL = 7
 
 -- The glow is a stack of thin rings around the slot. Each ring runs from
 -- `innerOffset` to `outerOffset` pixels away from the slot edge (negative means
@@ -80,19 +86,44 @@ local function getOrCreateBorder(itemButton)
     return border
 end
 
-local function setBorderShown(itemButton, isShown)
-    for _, edge in ipairs(getOrCreateBorder(itemButton)) do
-        if isShown then
+local function getOrCreateCoin(itemButton)
+    local coin = itemButton.InventoryValueCoin
+    if coin ~= nil then
+        return coin
+    end
+
+    coin = itemButton:CreateTexture(nil, "OVERLAY", nil, COIN_DRAW_SUBLEVEL)
+    coin:SetTexture(COIN_TEXTURE)
+    coin:SetSize(COIN_SIZE, COIN_SIZE)
+    coin:SetPoint("TOPRIGHT", itemButton, "TOPRIGHT", -COIN_INSET, -COIN_INSET)
+    itemButton.InventoryValueCoin = coin
+    return coin
+end
+
+local function showMarks(itemButton, showGlow, showCoin)
+    if showGlow then
+        for _, edge in ipairs(getOrCreateBorder(itemButton)) do
             edge:Show()
-        else
-            edge:Hide()
         end
+    end
+    if showCoin then
+        getOrCreateCoin(itemButton):Show()
+    end
+end
+
+-- Hides what was drawn, without creating anything that was never drawn.
+local function hideMarks(itemButton)
+    for _, edge in ipairs(itemButton.InventoryValueBorder or {}) do
+        edge:Hide()
+    end
+    if itemButton.InventoryValueCoin ~= nil then
+        itemButton.InventoryValueCoin:Hide()
     end
 end
 
 function Highlight:Clear()
     for _, itemButton in ipairs(highlightedButtons) do
-        setBorderShown(itemButton, false)
+        hideMarks(itemButton)
     end
     highlightedButtons = {}
 end
@@ -101,9 +132,9 @@ local function makeSlotKey(bagId, slotIndex)
     return bagId .. ":" .. slotIndex
 end
 
--- Borders exactly the slots of `items` (entries with `bagId` and `slotIndex`)
--- and clears every border drawn before.
-function Highlight:Apply(items)
+-- Marks exactly the slots of `items` (entries with `bagId` and `slotIndex`) and
+-- clears every mark drawn before. `showGlow` and `showCoin` choose the marks.
+function Highlight:Apply(items, showGlow, showCoin)
     self:Clear()
 
     local wantedSlots = {}
@@ -115,7 +146,7 @@ function Highlight:Apply(items)
         if bagFrame:IsShown() then
             for _, itemButton in bagFrame:EnumerateValidItems() do
                 if wantedSlots[makeSlotKey(itemButton:GetBagID(), itemButton:GetID())] then
-                    setBorderShown(itemButton, true)
+                    showMarks(itemButton, showGlow, showCoin)
                     highlightedButtons[#highlightedButtons + 1] = itemButton
                 end
             end
@@ -124,7 +155,7 @@ function Highlight:Apply(items)
 end
 
 -- `onBagFrameShown` is called whenever a bag window opens, because the client
--- rebuilds its item buttons then and the borders have to be drawn again.
+-- rebuilds its item buttons then and the marks have to be drawn again.
 function Highlight:Initialize(onBagFrameShown)
     if initialized then
         return

@@ -582,22 +582,31 @@ check("the options window lists categories and saves the choices", function()
     openOptionsWindow()
     local checkButtons = optionsWidgets.checkButtons
 
-    expectEqual(#checkButtons, 9, "two toggles plus one checkbox per category")
+    expectEqual(#checkButtons, 10, "three toggles plus one checkbox per category")
     expectEqual(checkButtons[1].checked, true, "vendor highlight starts ticked")
-    expectEqual(checkButtons[2].checked, false, "profession tools start unticked")
-    expectEqual(checkButtons[4].checked, false, "potions start unticked")
+    expectEqual(checkButtons[2].checked, true, "vendor coin starts ticked")
+    expectEqual(checkButtons[3].checked, false, "profession tools start unticked")
+    expectEqual(checkButtons[5].checked, false, "potions start unticked")
 
-    checkButtons[4]:SetChecked(true)
-    checkButtons[4].scripts["OnClick"](checkButtons[4])
+    checkButtons[5]:SetChecked(true)
+    checkButtons[5].scripts["OnClick"](checkButtons[5])
     local isCountedAfterTick = InventoryValue.Exclusions:IsSubclassCounted(1)
-    checkButtons[4]:SetChecked(false)
-    checkButtons[4].scripts["OnClick"](checkButtons[4])
+    checkButtons[5]:SetChecked(false)
+    checkButtons[5].scripts["OnClick"](checkButtons[5])
 
-    checkButtons[2]:SetChecked(true)
-    checkButtons[2].scripts["OnClick"](checkButtons[2])
+    checkButtons[3]:SetChecked(true)
+    checkButtons[3].scripts["OnClick"](checkButtons[3])
     local areToolsCountedAfterTick = InventoryValue.Exclusions:AreProfessionToolsCounted()
+    checkButtons[3]:SetChecked(false)
+    checkButtons[3].scripts["OnClick"](checkButtons[3])
+
     checkButtons[2]:SetChecked(false)
     checkButtons[2].scripts["OnClick"](checkButtons[2])
+    local isCoinOffAfterUntick = InventoryValue.settings.vendorCoin
+    checkButtons[2]:SetChecked(true)
+    checkButtons[2].scripts["OnClick"](checkButtons[2])
+    expectEqual(isCoinOffAfterUntick, false, "unticking turns the vendor coin off")
+    expectEqual(InventoryValue.settings.vendorCoin, true, "ticking turns it on again")
     expectEqual(areToolsCountedAfterTick, true, "ticking counts tools")
     expectEqual(InventoryValue.Exclusions:AreProfessionToolsCounted(), false, "unticking ignores tools")
 
@@ -797,24 +806,43 @@ check("label follows bag changes", function()
 end)
 
 local function createStubItemButton(bagId, slotIndex)
-    local itemButton = { edges = {} }
+    local itemButton = { textures = {} }
     function itemButton:GetBagID() return bagId end
     function itemButton:GetID() return slotIndex end
     function itemButton:CreateTexture()
-        local edge = { shown = false }
-        function edge:SetColorTexture(red, green, blue)
+        local texture = { shown = false, points = {} }
+        function texture:SetColorTexture(red, green, blue)
             self.red, self.green, self.blue = red, green, blue
         end
-        function edge:SetPoint() end
-        function edge:SetHeight() end
-        function edge:SetWidth() end
-        function edge:Show() self.shown = true end
-        function edge:Hide() self.shown = false end
-        itemButton.edges[#itemButton.edges + 1] = edge
-        return edge
+        function texture:SetTexture(texturePath) self.texturePath = texturePath end
+        function texture:SetSize() end
+        function texture:SetPoint(point, relativeTo, relativePoint, offsetX, offsetY)
+            self.points[#self.points + 1] = { point, relativePoint, offsetX, offsetY }
+        end
+        function texture:Show() self.shown = true end
+        function texture:Hide() self.shown = false end
+        itemButton.textures[#itemButton.textures + 1] = texture
+        return texture
     end
+    -- A glow is drawn from color strips; a coin is a picture.
     function itemButton:HasBorder()
-        return #self.edges > 0 and self.edges[1].shown
+        for _, texture in ipairs(self.textures) do
+            if texture.red ~= nil and texture.shown then
+                return true
+            end
+        end
+        return false
+    end
+    function itemButton:GetShownCoin()
+        for _, texture in ipairs(self.textures) do
+            if texture.texturePath ~= nil and texture.shown then
+                return texture
+            end
+        end
+        return nil
+    end
+    function itemButton:HasCoin()
+        return self:GetShownCoin() ~= nil
     end
     return itemButton
 end
@@ -845,6 +873,16 @@ local function installStubBagWindow()
     local originalWindow = ContainerFrameCombinedBags
     ContainerFrameCombinedBags = bagWindow
     return buttonsBySlot, function() ContainerFrameCombinedBags = originalWindow end
+end
+
+local function countCoins(buttonsBySlot)
+    local coinCount = 0
+    for _, itemButton in pairs(buttonsBySlot) do
+        if itemButton:HasCoin() then
+            coinCount = coinCount + 1
+        end
+    end
+    return coinCount
 end
 
 local function countBorders(buttonsBySlot)
@@ -882,7 +920,7 @@ check("a vendor window borders exactly the items that count", function()
             mismatches[#mismatches + 1] = slotKey
         end
     end
-    local greenEdge = buttonsBySlot["0:1"].edges[1]
+    local greenEdge = buttonsBySlot["0:1"].textures[1]
     bags[0].slots[7] = nil
     restoreWindow()
 
@@ -906,16 +944,75 @@ check("the vendor highlight can be turned off and on", function()
     expectEqual(bordersWhileOn > 0, true, "borders while on")
 end)
 
+check("a vendor window puts a gold coin on the top right of exactly the items that count", function()
+    local buttonsBySlot, restoreWindow = installStubBagWindow()
+    fireEvent("MERCHANT_SHOW")
+
+    local scan = InventoryValue.Valuation:ScanBags()
+    local coinCount = countCoins(buttonsBySlot)
+    local counted = {}
+    for _, item in ipairs(scan.items) do
+        counted[item.bagId .. ":" .. item.slotIndex] = true
+    end
+    local mismatches = {}
+    for slotKey, itemButton in pairs(buttonsBySlot) do
+        if itemButton:HasCoin() ~= (counted[slotKey] == true) then
+            mismatches[#mismatches + 1] = slotKey
+        end
+    end
+    local firstCountedItem = scan.items[1]
+    local coin = buttonsBySlot[firstCountedItem.bagId .. ":" .. firstCountedItem.slotIndex]:GetShownCoin()
+    fireEvent("MERCHANT_CLOSED")
+    restoreWindow()
+
+    expectEqual(#mismatches, 0, "slots with a wrong coin: " .. table.concat(mismatches, ","))
+    expectEqual(coinCount, #scan.items, "number of coins")
+    expectEqual(coinCount > 0, true, "at least one counted item")
+    expectEqual(coin.texturePath, "Interface\\MoneyFrame\\UI-GoldIcon", "coin picture")
+    expectEqual(coin.points[1][1], "TOPRIGHT", "coin corner")
+    expectEqual(coin.points[1][2], "TOPRIGHT", "coin anchored to the slot corner")
+end)
+
+check("the glow and the coin can each be turned off", function()
+    local buttonsBySlot, restoreWindow = installStubBagWindow()
+    fireEvent("MERCHANT_SHOW")
+
+    InventoryValue.VendorGlow:SetCoinEnabled(false)
+    local glowOnly = { borders = countBorders(buttonsBySlot), coins = countCoins(buttonsBySlot) }
+
+    InventoryValue.VendorGlow:SetEnabled(false)
+    InventoryValue.VendorGlow:SetCoinEnabled(true)
+    local coinOnly = { borders = countBorders(buttonsBySlot), coins = countCoins(buttonsBySlot) }
+
+    InventoryValue.VendorGlow:SetCoinEnabled(false)
+    local neither = { borders = countBorders(buttonsBySlot), coins = countCoins(buttonsBySlot) }
+
+    InventoryValue.VendorGlow:SetEnabled(true)
+    InventoryValue.VendorGlow:SetCoinEnabled(true)
+    local both = { borders = countBorders(buttonsBySlot), coins = countCoins(buttonsBySlot) }
+    fireEvent("MERCHANT_CLOSED")
+    restoreWindow()
+
+    expectEqual(glowOnly.borders > 0 and glowOnly.coins == 0, true, "glow only")
+    expectEqual(coinOnly.borders == 0 and coinOnly.coins > 0, true, "coin only")
+    expectEqual(neither.borders == 0 and neither.coins == 0, true, "neither")
+    expectEqual(both.borders > 0 and both.coins == both.borders, true, "both")
+end)
+
 check("closing the vendor window clears the borders", function()
     local buttonsBySlot, restoreWindow = installStubBagWindow()
     fireEvent("MERCHANT_SHOW")
     local bordersWhileOpen = countBorders(buttonsBySlot)
+    local coinsWhileOpen = countCoins(buttonsBySlot)
     fireEvent("MERCHANT_CLOSED")
     local bordersAfterClose = countBorders(buttonsBySlot)
+    local coinsAfterClose = countCoins(buttonsBySlot)
     restoreWindow()
 
     expectEqual(bordersWhileOpen > 0, true, "borders while open")
+    expectEqual(coinsWhileOpen > 0, true, "coins while open")
     expectEqual(bordersAfterClose, 0, "borders after close")
+    expectEqual(coinsAfterClose, 0, "coins after close")
 end)
 
 check("bag events in the same frame cause one refresh", function()
