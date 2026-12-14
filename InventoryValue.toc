@@ -14,5 +14,6 @@ Container.lua
 Money.lua
 Exclusions.lua
 Valuation.lua
+Options.lua
 UI.lua
 Commands.lua

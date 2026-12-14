@@ -369,6 +369,45 @@ check("the options list names only subclasses the client names", function()
     expectEqual(subclasses[2].id, 1, "second entry id")
 end)
 
+check("the options window lists categories and saves the choices", function()
+    local checkButtons = {}
+    local originalCreateFrame = CreateFrame
+    local function createLooseFrame(frameType)
+        local frame = { frameType = frameType, scripts = {}, checked = false }
+        function frame:SetScript(scriptName, handler) self.scripts[scriptName] = handler end
+        function frame:SetChecked(isChecked) self.checked = isChecked end
+        function frame:GetChecked() return self.checked end
+        function frame:Show() self.shown = true end
+        return setmetatable(frame, { __index = function()
+            return function() return createLooseFrame("Region") end
+        end })
+    end
+    CreateFrame = function(frameType)
+        local frame = createLooseFrame(frameType)
+        if frameType == "CheckButton" then
+            checkButtons[#checkButtons + 1] = frame
+        end
+        return frame
+    end
+    UIParent = {}
+    UISpecialFrames = {}
+
+    InventoryValue.Options:Open()
+    CreateFrame = originalCreateFrame
+
+    expectEqual(#checkButtons, 8, "one checkbox per category")
+    expectEqual(checkButtons[2].checked, false, "potions start unticked")
+
+    checkButtons[2]:SetChecked(true)
+    checkButtons[2].scripts["OnClick"](checkButtons[2])
+    local isCountedAfterTick = InventoryValue.Exclusions:IsSubclassCounted(1)
+    checkButtons[2]:SetChecked(false)
+    checkButtons[2].scripts["OnClick"](checkButtons[2])
+
+    expectEqual(isCountedAfterTick, true, "ticked category counts")
+    expectEqual(InventoryValue.Exclusions:IsSubclassCounted(1), false, "unticked category is left out")
+end)
+
 check("bag scan reports items without vendor value", function()
     local scan = InventoryValue.Valuation:ScanBags()
     expectEqual(scan.noVendorValueCount, 1, "no vendor value stacks")

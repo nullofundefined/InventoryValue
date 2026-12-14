@@ -53,6 +53,9 @@ local function createValueButton(containerFrame, moneyFrame)
     button:SetScript("OnEnter", function(self)
         UI:ShowTooltip(self)
     end)
+    button:SetScript("OnClick", function()
+        InventoryValue.Options:Open()
+    end)
     button:SetScript("OnLeave", function()
         GameTooltip:Hide()
     end)
@@ -76,6 +79,10 @@ function UI:ShowTooltip(ownerFrame)
     if #scan.unknownLinks > 0 then
         GameTooltip:AddLine(string.format("%d items still loading", #scan.unknownLinks), 0.8, 0.8, 0.8)
     end
+    if scan.excludedCount > 0 then
+        GameTooltip:AddLine(string.format("%d consumable stacks left out", scan.excludedCount), 0.8, 0.8, 0.8)
+    end
+    GameTooltip:AddLine("Click to choose what counts", 0.5, 0.8, 1)
     GameTooltip:Show()
 end
 

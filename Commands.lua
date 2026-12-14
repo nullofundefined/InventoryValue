@@ -14,6 +14,11 @@ local function printSummary()
             #scan.unknownLinks))
     end
 
+    if scan.excludedCount > 0 then
+        printLine(string.format("%d consumable stacks are left out. /iv options changes that.",
+            scan.excludedCount))
+    end
+
     local topCount = math.min(5, #scan.items)
     for index = 1, topCount do
         local item = scan.items[index]
@@ -38,6 +43,9 @@ local subcommands = {
         InventoryValue.UI:Refresh()
         printLine("refreshed.")
     end,
+    options = function()
+        InventoryValue.Options:Open()
+    end,
     show = function()
         setLabelVisible(true)
     end,
@@ -46,7 +54,7 @@ local subcommands = {
     end,
 }
 
-local USAGE = "usage: /iv [show | hide | refresh]"
+local USAGE = "usage: /iv [show | hide | refresh | options]"
 
 SLASH_INVENTORYVALUE1 = "/iv"
 SlashCmdList["INVENTORYVALUE"] = function(input)
