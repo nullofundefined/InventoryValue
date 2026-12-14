@@ -49,10 +49,10 @@ fengari with Node:
 NODE_PATH=../ClassBuff/node_modules node tests/run.js
 ```
 
-## Unverified assumptions
+## Client details
 
-- `## Interface: 16001` matches the Journal addon's TOC but is **unverified** on
-  WoW Forever. Confirm in game with `/dump select(4, GetBuildInfo())`.
+- `## Interface: 16001` is confirmed on WoW Forever
+  (`/dump select(4, GetBuildInfo())` prints `16001`).
 - The label attaches to `ContainerFrameCombinedBagsMoneyFrame` /
   `ContainerFrame1MoneyFrame` (or a `MoneyFrame` child of those bag frames).
   If your bag window uses different frame names, `/iv` will still work, but the
