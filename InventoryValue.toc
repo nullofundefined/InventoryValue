@@ -16,5 +16,6 @@ ProfessionTools.lua
 Protection.lua
 Valuation.lua
 Highlight.lua
+Welcome.lua
 UI.lua
 Commands.lua

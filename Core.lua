@@ -34,6 +34,7 @@ end)
 local DEFAULT_SETTINGS = {
     showLabel = true,
     highlightLowestValue = true,
+    hasSeenProfessionNote = false,
 }
 
 InventoryValue.settings = nil

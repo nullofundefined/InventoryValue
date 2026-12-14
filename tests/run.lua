@@ -127,6 +127,13 @@ SlashCmdList = {}
 
 NUM_CONTAINER_FRAMES = 13
 
+StaticPopupDialogs = {}
+OKAY = "Okay"
+local shownPopups = {}
+function StaticPopup_Show(popupName)
+    shownPopups[#shownPopups + 1] = popupName
+end
+
 function UnitName() return "Tester" end
 function GetRealmName() return "Forever" end
 
@@ -584,6 +591,24 @@ check("everything protected means nothing is suggested", function()
         expectEqual(scan.isFull, true, "isFull")
         expectEqual(scan.removalCandidate, nil, "candidate")
     end)
+end)
+
+check("the profession note is shown once to a player with professions", function()
+    InventoryValue.settings.hasSeenProfessionNote = false
+    shownPopups = {}
+
+    playerSkillLines = {}
+    InventoryValue.Welcome:ShowIfNeeded()
+    expectEqual(#shownPopups, 0, "popups without professions")
+
+    playerSkillLines = { 186 }
+    InventoryValue.Welcome:ShowIfNeeded()
+    InventoryValue.Welcome:ShowIfNeeded()
+    playerSkillLines = {}
+    expectEqual(#shownPopups, 1, "popups with a profession")
+    expectEqual(shownPopups[1], "INVENTORYVALUE_PROFESSION_NOTE", "popup name")
+    expectEqual(InventoryValue.settings.hasSeenProfessionNote, true, "seen flag")
+    expectEqual(StaticPopupDialogs["INVENTORYVALUE_PROFESSION_NOTE"].button1, "Okay", "button text")
 end)
 
 check("bag scan reports items without vendor value", function()
