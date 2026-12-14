@@ -125,7 +125,6 @@ C_Container = {
 
 SlashCmdList = {}
 
-Enum = { BagIndex = { ReagentBag = 5 } }
 NUM_CONTAINER_FRAMES = 13
 
 -- Timers do not run on their own; tests flush them to model the next frame.
@@ -287,14 +286,6 @@ check("bag scan adds up vendor prices per stack", function()
     expectEqual(scan.items[2].stackCopper, 20, "stack price is unit price times count")
 end)
 
-check("bag scan includes the reagent bag", function()
-    createBag(5, 36)
-    putItem(5, 1, SILVER_ITEM_LINK, 3)
-    local scan = InventoryValue.Valuation:ScanBags()
-    bags[5] = nil
-    expectEqual(scan.totalCopper, 50020 + 300, "total includes reagent bag stack")
-end)
-
 -- Runs `body` against a temporary set of bags, then restores the shared ones.
 -- `layout` maps bagId -> { slotCount = n, items = { [slotIndex] = { link, count } } }.
 local function withBags(layout, body)
@@ -348,26 +339,6 @@ check("bags with an empty slot suggest nothing", function()
         local scan = InventoryValue.Valuation:ScanBags()
         expectEqual(scan.isFull, false, "isFull")
         expectEqual(scan.removalCandidate, nil, "candidate")
-    end)
-end)
-
-check("an empty reagent bag slot means the bags are not full", function()
-    withBags({
-        [0] = { slotCount = 1, items = { [1] = { SWORD_LINK, 1 } } },
-        [5] = { slotCount = 2, items = { [1] = { SILVER_ITEM_LINK, 1 } } },
-    }, function()
-        local scan = InventoryValue.Valuation:ScanBags()
-        expectEqual(scan.isFull, false, "isFull")
-    end)
-end)
-
-check("the suggestion can come from the reagent bag", function()
-    withBags({
-        [0] = { slotCount = 1, items = { [1] = { SWORD_LINK, 1 } } },
-        [5] = { slotCount = 1, items = { [1] = { SILVER_ITEM_LINK, 1 } } },
-    }, function()
-        local scan = InventoryValue.Valuation:ScanBags()
-        expectEqual(scan.removalCandidate.bagId, 5, "candidate bag")
     end)
 end)
 

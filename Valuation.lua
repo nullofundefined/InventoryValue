@@ -3,13 +3,8 @@ local _, InventoryValue = ...
 local Valuation = {}
 InventoryValue.Valuation = Valuation
 
-if type(Enum) ~= "table" or type(Enum.BagIndex) ~= "table"
-    or type(Enum.BagIndex.ReagentBag) ~= "number" then
-    error("InventoryValue: this client does not define Enum.BagIndex.ReagentBag")
-end
-
--- Backpack, the four equipped bag slots, and the reagent bag slot.
-local INVENTORY_BAG_IDS = { 0, 1, 2, 3, 4, Enum.BagIndex.ReagentBag }
+-- Backpack plus the four equipped bag slots.
+local INVENTORY_BAG_IDS = { 0, 1, 2, 3, 4 }
 
 -- Items the vendor will not buy never appear in `items`, so they are never
 -- suggested: a value of zero often means a quest item, not junk. On a tie the
