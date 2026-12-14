@@ -76,9 +76,6 @@ function UI:ShowTooltip(ownerFrame)
     if #scan.unknownLinks > 0 then
         GameTooltip:AddLine(string.format("%d items still loading", #scan.unknownLinks), 0.8, 0.8, 0.8)
     end
-    if scan.protectedCount > 0 then
-        GameTooltip:AddLine(string.format("%d protected stacks (never suggested)", scan.protectedCount), 0.8, 0.8, 0.8)
-    end
     local removalCandidate = scan.removalCandidate
     if removalCandidate ~= nil then
         GameTooltip:AddLine(string.format("Bags full. Lowest value: %dx %s (%s)",
@@ -159,9 +156,3 @@ UI.RequestRefresh = requestRefresh
 -- whose data finished loading. Both only ask for a refresh; they are merged.
 InventoryValue:RegisterEvent("BAG_UPDATE", requestRefresh)
 InventoryValue:RegisterEvent("GET_ITEM_INFO_RECEIVED", requestRefresh)
--- Protected tools and reagents depend on the player's professions and recipes.
--- Protection reads its recipe data first (it registered these events earlier),
--- and the refresh waits for the next frame.
-InventoryValue:RegisterEvent("TRADE_SKILL_LIST_UPDATE", requestRefresh)
-InventoryValue:RegisterEvent("NEW_RECIPE_LEARNED", requestRefresh)
-InventoryValue:RegisterEvent("SKILL_LINES_CHANGED", requestRefresh)

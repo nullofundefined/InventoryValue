@@ -12,10 +12,7 @@ Core.lua
 Scheduler.lua
 Container.lua
 Money.lua
-ProfessionTools.lua
-Protection.lua
 Valuation.lua
 Highlight.lua
-Welcome.lua
 UI.lua
 Commands.lua

@@ -34,7 +34,6 @@ end)
 local DEFAULT_SETTINGS = {
     showLabel = true,
     highlightLowestValue = true,
-    hasSeenProfessionNote = false,
 }
 
 InventoryValue.settings = nil
@@ -50,6 +49,11 @@ local function initializeSettings()
     if InventoryValueDB.settings == nil then
         InventoryValueDB.settings = {}
     end
+
+    -- Data kept by earlier versions that had profession protection.
+    InventoryValueDB.protectedItems = nil
+    InventoryValueDB.knownRecipeReagents = nil
+    InventoryValueDB.reagentCache = nil
 
     local settings = InventoryValueDB.settings
     for settingName, defaultValue in pairs(DEFAULT_SETTINGS) do
