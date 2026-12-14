@@ -18,8 +18,8 @@ Enable **Inventory Value** on the addon list, then reload the UI.
 
 ## Use
 
-- Open your bags: the total vendor value appears just left of the money
-  display at the bottom of the bag window.
+- Open your bags: the total vendor value appears inside the footer bar at the
+  bottom of the bag window, opposite your money.
 - Hover the total for a short summary (sellable stacks, items without vendor
   value, items still loading).
 - Commands:

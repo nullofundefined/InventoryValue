@@ -1,44 +1,40 @@
-# InventoryValue: Hardening and Verification Plan
+# InventoryValue: Simplify to the Bag Value Total
 
 ## Context
-The goal is a WoW Forever addon that totals the vendor sell value of bag items and shows it next to the player's coin in the bag UI. `/mnt/d/wow_forever/InventoryValue/` already holds a v0.1.0 implementation (Core, Container, Money, Valuation, UI, Commands). It has never been run in the client, and the user hasn't tried it. The work is to make it reliable, not to rewrite it. On approval, this plan is also saved as `InventoryValue/PLAN.md` (the user asked for a markdown file in that directory).
+The addon grew past its purpose. The original goal was one thing: show the total vendor value of the sellable items in the bags, next to the player's coin. Since then it picked up a lowest-value glow, profession protection (tools, reagents, manual protect list), and a welcome popup. Those need unverified client APIs and have not run in the game yet. The user wants to simplify and focus solely on the value display.
 
-## Confirmed defects and gaps
-1. **`/iv` is broken.** `Commands.lua` sets `SlashCmdList["INVENTORYVALUE"]` but never defines `SLASH_INVENTORYVALUE1`, so the command is never registered.
-2. **Late item data is missed.** `UI.lua` only listens to `PLAYER_LOGIN` and `BAG_UPDATE`. Uncached items (`unknownLinks`) never trigger a refresh when their data arrives, because `GET_ITEM_INFO_RECEIVED` isn't handled.
-3. **Refresh bursts.** `BAG_UPDATE` fires once per bag. Each event runs a full scan. Coalesce them into one refresh per frame or short delay.
-4. **Unverified client assumptions.** The Interface number 16001, the frame names `ContainerFrameCombinedBags` and `ContainerFrame1`, and the money frame lookup are all untested on WoW Forever.
-5. **No tests.** The repo has no test harness. The sibling Journal addon uses a plain Lua runner (`journal/tests/run.lua`) and the ClassBuff plan uses fengari.
-6. **Not under version control.** The repo has no commits yet.
+Everything removed stays in git history. The last full-feature commit is `c15a117`; the plan tags it `full-features` so it can be restored.
 
-## Steps
-1. **In-game verification (user runs these; results decide the next steps):**
-   - `/dump select(4, GetBuildInfo())` to confirm the Interface number, then fix the `.toc` if it differs.
-   - `/dump ContainerFrameCombinedBags` and `/dump ContainerFrame1MoneyFrame` to confirm the frame names.
-   - `/dump GetItemInfo(2589)` to confirm the sell price is the 11th return.
-2. **Fix `/iv`:** add `SLASH_INVENTORYVALUE1 = "/iv"` in `Commands.lua`.
-3. **Late item data:** register `GET_ITEM_INFO_RECEIVED` in `UI.lua` so a refresh happens when uncached items load.
-4. **Coalesce refreshes:** add a small scheduler in its own module (e.g. `Scheduler.lua`, loaded before `UI.lua`). `BAG_UPDATE` and `GET_ITEM_INFO_RECEIVED` request a refresh, and it runs once. Use `C_Timer.After(0, ...)` with a pending flag.
-5. **Frame attachment:** adjust `findMoneyFrame` and `CONTAINER_FRAME_NAMES` to the names step 1 confirms. Remove lookup paths the client does not use. Keep failing loudly if no money frame is found (no silent fallbacks, per the user's rule).
-6. **Tests:** pure-Lua tests for `Money.lua` (`ToParts`, `FormatPlain`, `FormatShort`) and `Valuation.lua` (with a stubbed `Container` and `GetItemInfo`). Cover empty bags, unknown items, no-vendor-value items and stack counts. Run them with plain `lua tests/run.lua`, modeled on `journal/tests/run.lua`. The existing `Container.lua` and `Valuation.lua` modules are reused unchanged where possible.
-7. **Commits:** commit in chunks of related work: (a) existing addon baseline, (b) slash command fix, (c) late-load and refresh coalescing, (d) tests, (e) `.toc` and frame-name corrections from step 1.
+## Keep (the core)
+- `Core.lua`: event bus and settings (`showLabel` only).
+- `Container.lua`: bag API access.
+- `Money.lua`: copper formatting, `FormatWithIcons` for the label.
+- `Valuation.lua`: `ScanBags` totals vendor sell prices of the backpack and four bags. Keeps `totalCopper`, `items`, `unknownLinks`, `noVendorValueCount`.
+- `Scheduler.lua`: merges `BAG_UPDATE` bursts into one refresh per frame.
+- `UI.lua`: the label inside the bag footer bar, tooltip, refresh on `BAG_UPDATE` and `GET_ITEM_INFO_RECEIVED`.
+- `Commands.lua`: `/iv`, `/iv show`, `/iv hide`, `/iv refresh`.
 
-## Critical files
-- `InventoryValue/Commands.lua`: slash registration.
-- `InventoryValue/UI.lua`: events, frame lookup, refresh.
-- `InventoryValue/Valuation.lua`, `Money.lua`, `Container.lua`: tested, mostly unchanged.
-- `InventoryValue/InventoryValue.toc`: Interface number and load order (add the scheduler).
-- New: `InventoryValue/Scheduler.lua`, `InventoryValue/tests/run.lua`.
+## Remove
+- Files: `Highlight.lua`, `Protection.lua`, `ProfessionTools.lua`, `Welcome.lua` (and their `.toc` lines).
+- `Valuation.lua`: `findLowestValueItem`, `removalCandidate`, `isFull`, `emptySlotCount`, `totalSlotCount`, `protectedCount`, per-item `isProtected`, and the `Protection` calls. Per-item `bagId`/`slotIndex` can go too, since nothing uses them.
+- `UI.lua`: Highlight init and apply, the "protected stacks" and "Bags full" tooltip lines, and the `TRADE_SKILL_LIST_UPDATE`, `NEW_RECIPE_LEARNED` and `SKILL_LINES_CHANGED` refresh events.
+- `Commands.lua`: `highlight`, `protect`, `unprotect`, `protected`, `professions`, the argument parsing added for them, and the removal/protected lines in the `/iv` summary. Usage text goes back to `[show | hide | refresh]`.
+- `Core.lua` settings: `highlightLowestValue`, `hasSeenProfessionNote`.
+- Saved data: on `ADDON_LOADED`, set `InventoryValueDB.protectedItems` and `knownRecipeReagents` to nil so no dead data stays in the user's saved variables file.
+- `README.md`: drop the sections for removed features.
 
-## Non-goals
-- Bank, reagent bag, and per-item breakdown UI.
-- Price databases or auction values (vendor value only).
-- Third-party libraries.
+## Tests (`tests/run.lua`)
+Keep: event registration, money formatting, settings defaults, bag scan totals, no-vendor-value and unknown-item reporting, label creation and refresh, coalesced refresh, late item data, `/iv` registration, `/iv` summary, `/iv hide`.
+Remove: the highlight, removal-candidate, protection, profession, reagent-recipe and welcome tests, plus the stubs only they used (`GetProfessions`, `C_TradeSkillUI`, `IsPlayerSpell`, `StaticPopup*`, `UnitName`, `GetRealmName`, `withBags` if unused, `NUM_CONTAINER_FRAMES`).
+
+## Steps and commits
+1. `git tag full-features c15a117` (keeps the removed work reachable).
+2. Remove protection, profession tools and welcome (modules, settings, saved-data cleanup, tests). One commit.
+3. Remove highlight and removal-candidate logic from `Valuation`, `UI`, `Commands`, `Core`, tests. One commit.
+4. Update `README.md` and `PLAN.md` to describe only the value display. One commit.
 
 ## Verification
-- `lua tests/run.lua` passes.
-- In game: the total appears left of the coin display in the combined bag window and in the backpack frame when combined bags are off.
-- `/iv`, `/iv hide`, `/iv show`, and `/iv refresh` work.
-- Sell an item or loot one: the total updates once.
-- After a fresh login, items that were uncached update the total without opening bags again.
-- No Lua errors (check with `/console scriptErrors 1`).
+- `node <scratchpad>/run-fengari.js tests/run.lua` passes (no real Lua installed; the wrapper lives in the scratchpad).
+- `grep -ri "protect\|highlight\|profession\|reagent\|welcome" InventoryValue/*.lua InventoryValue/*.toc` finds nothing outside the saved-data cleanup lines.
+- In game after `/reload`: the total shows inside the bag footer bar, updates on loot and sale, `/iv` prints the total and top stacks, `/iv hide` and `/iv show` work, and no Lua errors with `/console scriptErrors 1`.
+- Still unverified in game (carried over): the Interface number 16001, the bag frame names, and the label position.

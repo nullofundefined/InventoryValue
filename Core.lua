@@ -33,7 +33,6 @@ end)
 
 local DEFAULT_SETTINGS = {
     showLabel = true,
-    highlightLowestValue = true,
 }
 
 InventoryValue.settings = nil
@@ -56,6 +55,8 @@ local function initializeSettings()
     InventoryValueDB.reagentCache = nil
 
     local settings = InventoryValueDB.settings
+    settings.highlightLowestValue = nil
+    settings.hasSeenProfessionNote = nil
     for settingName, defaultValue in pairs(DEFAULT_SETTINGS) do
         if settings[settingName] == nil then
             settings[settingName] = defaultValue

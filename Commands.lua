@@ -14,12 +14,6 @@ local function printSummary()
             #scan.unknownLinks))
     end
 
-    if scan.removalCandidate ~= nil then
-        local candidate = scan.removalCandidate
-        printLine(string.format("bags full. lowest value to remove: %dx %s - %s",
-            candidate.count, candidate.name, InventoryValue.Money:FormatShort(candidate.stackCopper)))
-    end
-
     local topCount = math.min(5, #scan.items)
     for index = 1, topCount do
         local item = scan.items[index]
@@ -38,19 +32,7 @@ local function setLabelVisible(isVisible)
     end
 end
 
-local function toggleHighlight()
-    local settings = InventoryValue.settings
-    settings.highlightLowestValue = not settings.highlightLowestValue
-    InventoryValue.UI:Refresh()
-    if settings.highlightLowestValue then
-        printLine("lowest-value highlight on.")
-    else
-        printLine("lowest-value highlight off.")
-    end
-end
-
 local subcommands = {
-    highlight = toggleHighlight,
     value = printSummary,
     refresh = function()
         InventoryValue.UI:Refresh()
@@ -64,7 +46,7 @@ local subcommands = {
     end,
 }
 
-local USAGE = "usage: /iv [show | hide | refresh | highlight]"
+local USAGE = "usage: /iv [show | hide | refresh]"
 
 SLASH_INVENTORYVALUE1 = "/iv"
 SlashCmdList["INVENTORYVALUE"] = function(input)

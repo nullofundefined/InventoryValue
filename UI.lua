@@ -76,12 +76,6 @@ function UI:ShowTooltip(ownerFrame)
     if #scan.unknownLinks > 0 then
         GameTooltip:AddLine(string.format("%d items still loading", #scan.unknownLinks), 0.8, 0.8, 0.8)
     end
-    local removalCandidate = scan.removalCandidate
-    if removalCandidate ~= nil then
-        GameTooltip:AddLine(string.format("Bags full. Lowest value: %dx %s (%s)",
-            removalCandidate.count, removalCandidate.name,
-            InventoryValue.Money:FormatShort(removalCandidate.stackCopper)), 1, 0.4, 0.3)
-    end
     GameTooltip:Show()
 end
 
@@ -106,12 +100,6 @@ function UI:Refresh()
     for _, button in pairs(valueButtons) do
         button.label:SetText(labelText)
     end
-
-    if InventoryValue.settings.highlightLowestValue then
-        InventoryValue.Highlight:Apply(scan.removalCandidate)
-    else
-        InventoryValue.Highlight:Clear()
-    end
 end
 
 function UI:Initialize()
@@ -135,9 +123,6 @@ function UI:Initialize()
         return
     end
 
-    InventoryValue.Highlight:Initialize(function()
-        UI:RequestRefresh()
-    end)
     self:SetLabelVisible(InventoryValue.settings.showLabel)
     self:Refresh()
 end
@@ -149,8 +134,6 @@ end)
 local requestRefresh = InventoryValue.Scheduler:CreateCoalescedTask(function()
     UI:Refresh()
 end)
-
-UI.RequestRefresh = requestRefresh
 
 -- BAG_UPDATE fires once per bag, and GET_ITEM_INFO_RECEIVED fires once per item
 -- whose data finished loading. Both only ask for a refresh; they are merged.
