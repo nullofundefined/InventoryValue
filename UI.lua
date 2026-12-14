@@ -40,11 +40,14 @@ local function createValueButton(containerFrame, moneyFrame)
     local button = CreateFrame("Button", nil, containerFrame)
     button:SetWidth(170)
     button:SetHeight(14)
-    button:SetPoint("BOTTOMRIGHT", moneyFrame, "BOTTOMLEFT", -6, 1)
+    -- The money frame spans the whole footer bar, with the coins drawn at its
+    -- right end. Sit inside the bar's empty left side, above the bar itself.
+    button:SetPoint("LEFT", moneyFrame, "LEFT", 8, 0)
+    button:SetFrameLevel(moneyFrame:GetFrameLevel() + 1)
 
     local label = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    label:SetPoint("RIGHT", button, "RIGHT", 0, 0)
-    label:SetJustifyH("RIGHT")
+    label:SetPoint("LEFT", button, "LEFT", 0, 0)
+    label:SetJustifyH("LEFT")
     button.label = label
 
     button:SetScript("OnEnter", function(self)

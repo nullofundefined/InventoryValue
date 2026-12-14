@@ -44,6 +44,10 @@ local function createStubFrame(frameName)
         return
     end
     function stubFrame:SetPoint() end
+    function stubFrame:GetFrameLevel()
+        return 1
+    end
+    function stubFrame:SetFrameLevel() end
     function stubFrame:SetWidth() end
     function stubFrame:SetHeight() end
     function stubFrame:Show()
