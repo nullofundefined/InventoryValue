@@ -1,16 +1,25 @@
 local _, InventoryValue = ...
 
--- Draws a steady green border around chosen bag slots, in whichever bag windows
+-- Draws a steady green glow around chosen bag slots, in whichever bag windows
 -- are open. It only draws; the caller decides which slots and when.
 local Highlight = {}
 InventoryValue.Highlight = Highlight
 
 local COMBINED_BAGS_FRAME_NAME = "ContainerFrameCombinedBags"
-local BORDER_RED = 0.2
-local BORDER_GREEN = 0.9
-local BORDER_BLUE = 0.2
-local BORDER_ALPHA = 1
-local BORDER_THICKNESS = 2
+local GLOW_RED = 0.1
+local GLOW_GREEN = 1
+local GLOW_BLUE = 0.2
+
+-- The glow is a stack of thin rings around the slot. Each ring runs from
+-- `innerOffset` to `outerOffset` pixels away from the slot edge (negative means
+-- inside the slot), and each ring outside the slot is fainter than the one
+-- before, so the light seems to fade out.
+local GLOW_RINGS = {
+    { innerOffset = -2, outerOffset = 0, alpha = 1 },
+    { innerOffset = 0, outerOffset = 2, alpha = 0.6 },
+    { innerOffset = 2, outerOffset = 4, alpha = 0.35 },
+    { innerOffset = 4, outerOffset = 6, alpha = 0.15 },
+}
 
 local highlightedButtons = {}
 local initialized = false
@@ -32,13 +41,28 @@ local function getBagFrames()
     return bagFrames
 end
 
--- Each edge is a thin colored strip pinned to two corners of the slot.
-local EDGES = {
-    { firstCorner = "TOPLEFT", secondCorner = "TOPRIGHT", sizeSetter = "SetHeight" },
-    { firstCorner = "BOTTOMLEFT", secondCorner = "BOTTOMRIGHT", sizeSetter = "SetHeight" },
-    { firstCorner = "TOPLEFT", secondCorner = "BOTTOMLEFT", sizeSetter = "SetWidth" },
-    { firstCorner = "TOPRIGHT", secondCorner = "BOTTOMRIGHT", sizeSetter = "SetWidth" },
-}
+-- One ring is four strips. The top and bottom strips span the corners; the left
+-- and right strips fit between them, so no corner is drawn twice.
+local function createRingStrips(itemButton, ring)
+    local inner = ring.innerOffset
+    local outer = ring.outerOffset
+    local anchors = {
+        { "BOTTOMLEFT", "TOPLEFT", -outer, inner, "TOPRIGHT", "TOPRIGHT", outer, outer },
+        { "TOPLEFT", "BOTTOMLEFT", -outer, -inner, "BOTTOMRIGHT", "BOTTOMRIGHT", outer, -outer },
+        { "TOPLEFT", "TOPLEFT", -outer, inner, "BOTTOMRIGHT", "BOTTOMLEFT", -inner, -inner },
+        { "TOPLEFT", "TOPRIGHT", inner, inner, "BOTTOMRIGHT", "BOTTOMRIGHT", outer, -inner },
+    }
+
+    local strips = {}
+    for _, anchor in ipairs(anchors) do
+        local strip = itemButton:CreateTexture(nil, "OVERLAY")
+        strip:SetColorTexture(GLOW_RED, GLOW_GREEN, GLOW_BLUE, ring.alpha)
+        strip:SetPoint(anchor[1], itemButton, anchor[2], anchor[3], anchor[4])
+        strip:SetPoint(anchor[5], itemButton, anchor[6], anchor[7], anchor[8])
+        strips[#strips + 1] = strip
+    end
+    return strips
+end
 
 local function getOrCreateBorder(itemButton)
     local border = itemButton.InventoryValueBorder
@@ -47,13 +71,10 @@ local function getOrCreateBorder(itemButton)
     end
 
     border = {}
-    for _, edgeDefinition in ipairs(EDGES) do
-        local edge = itemButton:CreateTexture(nil, "OVERLAY")
-        edge:SetColorTexture(BORDER_RED, BORDER_GREEN, BORDER_BLUE, BORDER_ALPHA)
-        edge:SetPoint(edgeDefinition.firstCorner, itemButton, edgeDefinition.firstCorner, 0, 0)
-        edge:SetPoint(edgeDefinition.secondCorner, itemButton, edgeDefinition.secondCorner, 0, 0)
-        edge[edgeDefinition.sizeSetter](edge, BORDER_THICKNESS)
-        border[#border + 1] = edge
+    for _, ring in ipairs(GLOW_RINGS) do
+        for _, strip in ipairs(createRingStrips(itemButton, ring)) do
+            border[#border + 1] = strip
+        end
     end
     itemButton.InventoryValueBorder = border
     return border
