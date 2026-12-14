@@ -2,8 +2,8 @@ local _, InventoryValue = ...
 
 -- A small window with the addon's choices: whether counted items glow green at
 -- a vendor, whether profession tools count, and which consumable categories
--- count toward the total. Everything not ticked in the category list is left
--- out of the total.
+-- count toward the total, and which single items to ignore (IgnoreList.lua).
+-- Everything not ticked in the category list is left out of the total.
 local Options = {}
 InventoryValue.Options = Options
 
@@ -13,6 +13,7 @@ local PADDING = 16
 local TITLE_HEIGHT = 30
 local HINT_HEIGHT = 44
 local ROW_HEIGHT = 26
+local SECTION_GAP = 12
 -- Tick boxes above the hint: the vendor glow and the profession tools.
 local TOGGLE_ROW_COUNT = 2
 
@@ -68,8 +69,10 @@ local function createOptionsFrame()
     local subclasses = InventoryValue.Exclusions:GetConsumableSubclasses()
 
     local frame = CreateFrame("Frame", FRAME_NAME, UIParent, "BasicFrameTemplateWithInset")
-    frame:SetSize(FRAME_WIDTH,
-        PADDING * 2 + TITLE_HEIGHT + TOGGLE_ROW_COUNT * ROW_HEIGHT + HINT_HEIGHT + #subclasses * ROW_HEIGHT)
+    local categoriesBottom = PADDING + TITLE_HEIGHT + TOGGLE_ROW_COUNT * ROW_HEIGHT
+        + HINT_HEIGHT + #subclasses * ROW_HEIGHT
+    local ignoreListTop = categoriesBottom + SECTION_GAP
+    frame:SetSize(FRAME_WIDTH, ignoreListTop + InventoryValue.IgnoreList.HEIGHT + PADDING)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
     frame:SetMovable(true)
@@ -97,6 +100,8 @@ local function createOptionsFrame()
         createCategoryRow(frame, subclass, rowIndex)
     end
 
+    InventoryValue.IgnoreList:Build(frame, ignoreListTop, FRAME_WIDTH)
+
     return frame
 end
 
@@ -106,6 +111,7 @@ local function showCurrentChoices()
     for _, checkButton in ipairs(categoryCheckButtons) do
         checkButton:SetChecked(InventoryValue.Exclusions:IsSubclassCounted(checkButton.subclassId))
     end
+    InventoryValue.IgnoreList:Refresh()
 end
 
 -- Built on first use, so a problem with the window can only affect this window,

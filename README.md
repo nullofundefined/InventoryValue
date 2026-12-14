@@ -34,12 +34,17 @@ Enable **Inventory Value** on the addon list, then reload the UI.
   `/iv options` to count them. The list is by item ID, so other tools need
   their ID added in `Exclusions.lua`.
 - The Cozy Sleeping Bag is always left out.
+- To ignore any other item, open `/iv options` and use the "Ignored items"
+  section: drop an item on the box, or shift-click an item (or type its item
+  ID) into the text box and press Enter. Each ignored item has a Remove button.
+  The list is shared by all your characters.
 - Commands:
   - `/iv` - print the total, stack counts and your five most valuable stacks
   - `/iv show` / `/iv hide` - show or hide the label
   - `/iv refresh` - recompute now
   - `/iv options` - choose which consumable categories count, whether
-    profession tools count, and whether sellable items glow at vendors
+    profession tools count, which items to ignore, and whether sellable items
+    glow at vendors
   - `/iv vendorglow` - turn the vendor highlight on or off
 
 The total updates on every bag change (`BAG_UPDATE`), and only counts items a

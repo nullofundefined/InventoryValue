@@ -139,6 +139,34 @@ SlashCmdList = {}
 
 NUM_CONTAINER_FRAMES = 7
 
+-- What the player holds on the mouse cursor: { "item", itemId, itemLink } or nil.
+local cursorContents = nil
+
+function GetCursorInfo()
+    if cursorContents == nil then
+        return nil
+    end
+    return cursorContents[1], cursorContents[2], cursorContents[3]
+end
+
+function ClearCursor()
+    cursorContents = nil
+end
+
+-- Like the client: runs the hook after the original function.
+function hooksecurefunc(functionName, hook)
+    local originalFunction = _G[functionName]
+    _G[functionName] = function(...)
+        local results = originalFunction(...)
+        hook(...)
+        return results
+    end
+end
+
+function ChatEdit_InsertLink()
+    return false
+end
+
 Enum = { ItemClass = { Consumable = 0 } }
 
 local consumableSubclassNames = {
@@ -475,31 +503,84 @@ check("the options list leaves out Permanent and Other", function()
     end
 end)
 
-check("the options window lists categories and saves the choices", function()
-    local checkButtons = {}
-    local originalCreateFrame = CreateFrame
-    local function createLooseFrame(frameType)
-        local frame = { frameType = frameType, scripts = {}, checked = false }
-        function frame:SetScript(scriptName, handler) self.scripts[scriptName] = handler end
-        function frame:SetChecked(isChecked) self.checked = isChecked end
-        function frame:GetChecked() return self.checked end
-        function frame:Show() self.shown = true end
-        return setmetatable(frame, { __index = function()
-            return function() return createLooseFrame("Region") end
-        end })
+-- Widgets the options window created, filled in when the window is first built.
+local optionsWidgets = { checkButtons = {}, buttons = {}, editBoxes = {}, fontStrings = {} }
+
+local function createLooseFrame(frameType)
+    local frame = { frameType = frameType, scripts = {}, checked = false, text = "", enabled = true }
+    function frame:SetScript(scriptName, handler) self.scripts[scriptName] = handler end
+    function frame:SetChecked(isChecked) self.checked = isChecked end
+    function frame:GetChecked() return self.checked end
+    function frame:SetText(text) self.text = text end
+    function frame:GetText() return self.text end
+    function frame:Insert(text) self.text = self.text .. text end
+    function frame:HasFocus() return self.focused == true end
+    function frame:ClearFocus() self.focused = false end
+    function frame:Enable() self.enabled = true end
+    function frame:Disable() self.enabled = false end
+    function frame:Show() self.shown = true end
+    function frame:Hide() self.shown = false end
+    function frame:CreateFontString()
+        local fontString = createLooseFrame("FontString")
+        optionsWidgets.fontStrings[#optionsWidgets.fontStrings + 1] = fontString
+        return fontString
     end
+    return setmetatable(frame, { __index = function()
+        return function() return createLooseFrame("Region") end
+    end })
+end
+
+local function openOptionsWindow()
+    local originalCreateFrame = CreateFrame
     CreateFrame = function(frameType)
         local frame = createLooseFrame(frameType)
         if frameType == "CheckButton" then
-            checkButtons[#checkButtons + 1] = frame
+            optionsWidgets.checkButtons[#optionsWidgets.checkButtons + 1] = frame
+        elseif frameType == "Button" then
+            optionsWidgets.buttons[#optionsWidgets.buttons + 1] = frame
+        elseif frameType == "EditBox" then
+            optionsWidgets.editBoxes[#optionsWidgets.editBoxes + 1] = frame
         end
         return frame
     end
     UIParent = {}
     UISpecialFrames = {}
-
     InventoryValue.Options:Open()
     CreateFrame = originalCreateFrame
+end
+
+local function findButtons(buttonText)
+    local matches = {}
+    for _, button in ipairs(optionsWidgets.buttons) do
+        if button.text == buttonText then
+            matches[#matches + 1] = button
+        end
+    end
+    return matches
+end
+
+local function hasFontStringWithText(text)
+    for _, fontString in ipairs(optionsWidgets.fontStrings) do
+        if fontString.text == text and fontString.shown ~= false then
+            return true
+        end
+    end
+    return false
+end
+
+local function countShown(frames)
+    local shownCount = 0
+    for _, frame in ipairs(frames) do
+        if frame.shown == true then
+            shownCount = shownCount + 1
+        end
+    end
+    return shownCount
+end
+
+check("the options window lists categories and saves the choices", function()
+    openOptionsWindow()
+    local checkButtons = optionsWidgets.checkButtons
 
     expectEqual(#checkButtons, 9, "two toggles plus one checkbox per category")
     expectEqual(checkButtons[1].checked, true, "vendor highlight starts ticked")
@@ -530,6 +611,152 @@ check("the options window lists categories and saves the choices", function()
 
     expectEqual(isCountedAfterTick, true, "ticked category counts")
     expectEqual(InventoryValue.Exclusions:IsSubclassCounted(1), false, "unticked category is left out")
+end)
+
+local function clearIgnoredItems()
+    for _, itemId in ipairs(InventoryValue.Exclusions:GetIgnoredItemIds()) do
+        InventoryValue.Exclusions:RemoveIgnoredItem(itemId)
+    end
+    InventoryValue.IgnoreList:Refresh()
+end
+
+check("dropping an item on the box ignores it and returns it to its slot", function()
+    local dropBox = findButtons("Drop an item here to ignore it")[1]
+    cursorContents = { "item", 4242, IGNORED_LINK }
+    dropBox.scripts["OnReceiveDrag"]()
+    local ignoredIds = InventoryValue.Exclusions:GetIgnoredItemIds()
+    local cursorAfterDrop = cursorContents
+    clearIgnoredItems()
+    expectEqual(#ignoredIds, 1, "ignored items")
+    expectEqual(ignoredIds[1], 4242, "ignored item")
+    expectEqual(cursorAfterDrop, nil, "cursor is cleared")
+end)
+
+check("clicking the box with an item on the cursor ignores it too", function()
+    local dropBox = findButtons("Drop an item here to ignore it")[1]
+    cursorContents = { "item", 4242, IGNORED_LINK }
+    dropBox.scripts["OnClick"]()
+    local ignoredIds = InventoryValue.Exclusions:GetIgnoredItemIds()
+    clearIgnoredItems()
+    expectEqual(#ignoredIds, 1, "ignored items")
+end)
+
+check("dropping something that is not an item does nothing", function()
+    local dropBox = findButtons("Drop an item here to ignore it")[1]
+    cursorContents = { "spell", 133 }
+    dropBox.scripts["OnReceiveDrag"]()
+    local ignoredIds = InventoryValue.Exclusions:GetIgnoredItemIds()
+    local cursorAfterDrop = cursorContents
+    cursorContents = nil
+    expectEqual(#ignoredIds, 0, "ignored items")
+    expectEqual(cursorAfterDrop ~= nil, true, "cursor is left alone")
+end)
+
+check("the text box ignores a typed item ID or a pasted link", function()
+    local editBox = optionsWidgets.editBoxes[1]
+    editBox:SetText("4242")
+    editBox.scripts["OnEnterPressed"](editBox)
+    local afterId = InventoryValue.Exclusions:GetIgnoredItemIds()
+    local textAfterEnter = editBox:GetText()
+    clearIgnoredItems()
+
+    editBox:SetText(IGNORED_LINK)
+    findButtons("Add")[1].scripts["OnClick"]()
+    local afterLink = InventoryValue.Exclusions:GetIgnoredItemIds()
+    clearIgnoredItems()
+
+    expectEqual(afterId[1], 4242, "item from typed ID")
+    expectEqual(textAfterEnter, "", "text box is emptied")
+    expectEqual(afterLink[1], 4242, "item from link")
+end)
+
+check("the text box rejects text that is not an item", function()
+    local editBox = optionsWidgets.editBoxes[1]
+    chatLines = {}
+    editBox:SetText("mining pick")
+    editBox.scripts["OnEnterPressed"](editBox)
+    local ignoredIds = InventoryValue.Exclusions:GetIgnoredItemIds()
+    expectEqual(#ignoredIds, 0, "ignored items")
+    expectEqual(#chatLines, 1, "one message")
+    expectEqual(editBox:GetText(), "mining pick", "text is kept for the player to fix")
+end)
+
+check("a shift-clicked link goes into the text box only while it has focus", function()
+    local editBox = optionsWidgets.editBoxes[1]
+    editBox:SetText("")
+    editBox.focused = false
+    ChatEdit_InsertLink(IGNORED_LINK)
+    local textWithoutFocus = editBox:GetText()
+    editBox.focused = true
+    ChatEdit_InsertLink(IGNORED_LINK)
+    local textWithFocus = editBox:GetText()
+    editBox.focused = false
+    editBox:SetText("")
+    expectEqual(textWithoutFocus, "", "text without focus")
+    expectEqual(textWithFocus, IGNORED_LINK, "text with focus")
+end)
+
+check("the list shows names, loads late names, and removes items", function()
+    InventoryValue.Exclusions:AddIgnoredItem(4242)
+    InventoryValue.IgnoreList:Refresh()
+    local showedPlaceholder = hasFontStringWithText("Item 4242")
+    local removeButtons = findButtons("Remove")
+    local visibleBeforeRemove = countShown(removeButtons)
+
+    itemDatabase[4242] = { name = "Odd Trinket", sellPrice = 900, classID = 7, subclassID = 5 }
+    fireEvent("GET_ITEM_INFO_RECEIVED", 4242)
+    local showedName = hasFontStringWithText("Odd Trinket")
+    itemDatabase[4242] = nil
+
+    local rowToRemove
+    for _, button in ipairs(removeButtons) do
+        if button.shown == true then
+            rowToRemove = button
+        end
+    end
+    rowToRemove.scripts["OnClick"](rowToRemove)
+    local visibleAfterRemove = countShown(removeButtons)
+    local ignoredIds = InventoryValue.Exclusions:GetIgnoredItemIds()
+    clearIgnoredItems()
+
+    expectEqual(showedPlaceholder, true, "placeholder before the item loads")
+    expectEqual(visibleBeforeRemove, 1, "rows before remove")
+    expectEqual(showedName, true, "name after the item loads")
+    expectEqual(visibleAfterRemove, 0, "rows after remove")
+    expectEqual(#ignoredIds, 0, "ignored items after remove")
+end)
+
+check("the list shows 6 items per page and pages forward and back", function()
+    for itemId = 101, 107 do
+        InventoryValue.Exclusions:AddIgnoredItem(itemId)
+    end
+    InventoryValue.IgnoreList:Refresh()
+    local removeButtons = findButtons("Remove")
+    local nextButton = findButtons("Next")[1]
+    local previousButton = findButtons("Previous")[1]
+
+    local firstPageRows = countShown(removeButtons)
+    local firstPagePreviousEnabled = previousButton.enabled
+    local firstPageNextEnabled = nextButton.enabled
+    local firstPageLabel = hasFontStringWithText("Page 1 of 2")
+
+    nextButton.scripts["OnClick"]()
+    local secondPageRows = countShown(removeButtons)
+    local secondPageLabel = hasFontStringWithText("Page 2 of 2")
+    local secondPageNextEnabled = nextButton.enabled
+
+    previousButton.scripts["OnClick"]()
+    local backOnFirstPage = hasFontStringWithText("Page 1 of 2")
+    clearIgnoredItems()
+
+    expectEqual(firstPageRows, 6, "rows on page 1")
+    expectEqual(firstPagePreviousEnabled, false, "Previous on page 1")
+    expectEqual(firstPageNextEnabled, true, "Next on page 1")
+    expectEqual(firstPageLabel, true, "page 1 label")
+    expectEqual(secondPageRows, 1, "rows on page 2")
+    expectEqual(secondPageLabel, true, "page 2 label")
+    expectEqual(secondPageNextEnabled, false, "Next on page 2")
+    expectEqual(backOnFirstPage, true, "back on page 1")
 end)
 
 check("bag scan reports items without vendor value", function()
