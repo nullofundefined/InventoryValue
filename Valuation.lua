@@ -13,6 +13,8 @@ local INVENTORY_BAG_IDS = { 0, 1, 2, 3, 4 }
 --                        sorted most valuable stack first,
 --   unknownLinks       = item links whose data has not loaded yet,
 --   noVendorValueCount = number of stacks a vendor would not buy,
+--   excludedCount      = number of stacks left out of the total by Exclusions
+--                        (consumables the player chose not to count),
 -- }
 function Valuation:ScanBags()
     local scan = {
@@ -20,6 +22,7 @@ function Valuation:ScanBags()
         items = {},
         unknownLinks = {},
         noVendorValueCount = 0,
+        excludedCount = 0,
     }
 
     for _, bagId in ipairs(INVENTORY_BAG_IDS) do
@@ -27,13 +30,15 @@ function Valuation:ScanBags()
         for slotIndex = 1, slotCount do
             local bagItem = InventoryValue.Container:GetItem(bagId, slotIndex)
             if bagItem ~= nil then
-                local name, _, _, _, _, _, _, _, _, _, sellPrice = GetItemInfo(bagItem.link)
+                local name, _, _, _, _, _, _, _, _, _, sellPrice, classID, subclassID = GetItemInfo(bagItem.link)
                 if name == nil then
                     scan.unknownLinks[#scan.unknownLinks + 1] = bagItem.link
                 else
                     -- Items a vendor will not buy have a price of zero.
                     local unitCopper = sellPrice or 0
-                    if unitCopper > 0 then
+                    if unitCopper > 0 and InventoryValue.Exclusions:IsExcluded(classID, subclassID) then
+                        scan.excludedCount = scan.excludedCount + 1
+                    elseif unitCopper > 0 then
                         local stackCopper = unitCopper * bagItem.count
                         scan.totalCopper = scan.totalCopper + stackCopper
                         scan.items[#scan.items + 1] = {

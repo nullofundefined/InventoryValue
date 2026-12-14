@@ -67,8 +67,16 @@ end
 
 local itemDatabase = {}
 
-local function defineItem(itemLink, name, sellPrice)
-    itemDatabase[itemLink] = { name = name, sellPrice = sellPrice }
+local TRADE_GOODS_CLASS_ID = 7
+local TRADE_GOODS_SUBCLASS_ID = 5
+
+local function defineItem(itemLink, name, sellPrice, classID, subclassID)
+    itemDatabase[itemLink] = {
+        name = name,
+        sellPrice = sellPrice,
+        classID = classID or TRADE_GOODS_CLASS_ID,
+        subclassID = subclassID or TRADE_GOODS_SUBCLASS_ID,
+    }
 end
 
 function GetItemInfo(itemLink)
@@ -76,7 +84,8 @@ function GetItemInfo(itemLink)
     if item == nil then
         return nil
     end
-    return item.name, itemLink, 2, 1, 1, "Trade Goods", "", 20, "", "", item.sellPrice
+    return item.name, itemLink, 2, 1, 1, "Trade Goods", "", 20, "", "", item.sellPrice,
+        item.classID, item.subclassID
 end
 
 function print(message)
@@ -124,6 +133,20 @@ C_Container = {
 }
 
 SlashCmdList = {}
+
+Enum = { ItemClass = { Consumable = 0 } }
+
+local consumableSubclassNames = {
+    [0] = "Other", [1] = "Potion", [2] = "Elixir", [3] = "Flask", [4] = "Scroll",
+    [5] = "Food & Drink", [6] = "Item Enhancement", [7] = "Bandage",
+}
+
+function GetItemSubClassInfo(classID, subclassID)
+    if classID == 0 then
+        return consumableSubclassNames[subclassID]
+    end
+    return nil
+end
 
 
 
@@ -284,6 +307,66 @@ check("bag scan adds up vendor prices per stack", function()
     expectEqual(#scan.items, 2, "sellable stacks")
     expectEqual(scan.items[1].name, "Worn Sword", "most valuable stack first")
     expectEqual(scan.items[2].stackCopper, 20, "stack price is unit price times count")
+end)
+
+local POTION_LINK = "|cffffffff|Hitem:929::::::::|h[Healing Potion]|h|r"
+local SCROLL_LINK = "|cffffffff|Hitem:1180::::::::|h[Scroll of Stamina]|h|r"
+local UNLISTED_CONSUMABLE_LINK = "|cffffffff|Hitem:8888::::::::|h[New Kind of Consumable]|h|r"
+defineItem(POTION_LINK, "Healing Potion", 50, 0, 1)
+defineItem(SCROLL_LINK, "Scroll of Stamina", 30, 0, 4)
+defineItem(UNLISTED_CONSUMABLE_LINK, "New Kind of Consumable", 7, 0, 99)
+
+local function scanBagWith(items)
+    local savedBags = {}
+    for bagId, bag in pairs(bags) do
+        savedBags[bagId] = bag
+        bags[bagId] = nil
+    end
+    createBag(0, #items)
+    for slotIndex, stack in ipairs(items) do
+        putItem(0, slotIndex, stack[1], stack[2])
+    end
+    local scan = InventoryValue.Valuation:ScanBags()
+    bags[0] = nil
+    for bagId, bag in pairs(savedBags) do
+        bags[bagId] = bag
+    end
+    return scan
+end
+
+check("consumables are left out of the total by default", function()
+    local scan = scanBagWith({ { SWORD_LINK, 1 }, { POTION_LINK, 5 }, { SCROLL_LINK, 2 } })
+    expectEqual(scan.totalCopper, 50000, "total")
+    expectEqual(#scan.items, 1, "counted stacks")
+    expectEqual(scan.excludedCount, 2, "excluded stacks")
+end)
+
+check("a consumable subclass can be counted and un-counted", function()
+    InventoryValue.Exclusions:SetSubclassCounted(1, true)
+    local countedScan = scanBagWith({ { POTION_LINK, 5 }, { SCROLL_LINK, 2 } })
+    InventoryValue.Exclusions:SetSubclassCounted(1, false)
+    local uncountedScan = scanBagWith({ { POTION_LINK, 5 }, { SCROLL_LINK, 2 } })
+    expectEqual(countedScan.totalCopper, 250, "total with potions counted")
+    expectEqual(countedScan.excludedCount, 1, "scroll still excluded")
+    expectEqual(uncountedScan.totalCopper, 0, "total with potions uncounted")
+end)
+
+check("a consumable subclass the list does not know is excluded", function()
+    local scan = scanBagWith({ { UNLISTED_CONSUMABLE_LINK, 1 } })
+    expectEqual(scan.totalCopper, 0, "total")
+    expectEqual(scan.excludedCount, 1, "excluded stacks")
+end)
+
+check("items that are not consumables are never excluded", function()
+    expectEqual(InventoryValue.Exclusions:IsExcluded(2, 1), false, "weapon")
+    expectEqual(InventoryValue.Exclusions:IsExcluded(7, 5), false, "trade goods")
+end)
+
+check("the options list names only subclasses the client names", function()
+    local subclasses = InventoryValue.Exclusions:GetConsumableSubclasses()
+    expectEqual(#subclasses, 8, "listed subclasses")
+    expectEqual(subclasses[2].name, "Potion", "second entry name")
+    expectEqual(subclasses[2].id, 1, "second entry id")
 end)
 
 check("bag scan reports items without vendor value", function()
