@@ -121,6 +121,24 @@ C_Container = {
 
 SlashCmdList = {}
 
+-- Timers do not run on their own; tests flush them to model the next frame.
+local pendingTimerCallbacks = {}
+
+C_Timer = {
+    After = function(_, callback)
+        pendingTimerCallbacks[#pendingTimerCallbacks + 1] = callback
+    end,
+}
+
+local function flushTimers()
+    local callbacksToRun = pendingTimerCallbacks
+    pendingTimerCallbacks = {}
+    for _, callback in ipairs(callbacksToRun) do
+        callback()
+    end
+    return #callbacksToRun
+end
+
 -- ---------------------------------------------------------------------------
 -- Test harness
 -- ---------------------------------------------------------------------------
@@ -278,11 +296,39 @@ end)
 check("label follows bag changes", function()
     putItem(0, 4, SILVER_ITEM_LINK, 1)
     fireEvent("BAG_UPDATE", 0)
+    flushTimers()
 
     local expectedText = InventoryValue.Money:FormatWithIcons(50120)
     for _, fontString in ipairs(createdFontStrings) do
         expectEqual(fontString.text, expectedText, "label text after bag update")
     end
+end)
+
+check("bag events in the same frame cause one refresh", function()
+    fireEvent("BAG_UPDATE", 0)
+    fireEvent("BAG_UPDATE", 1)
+    fireEvent("BAG_UPDATE", 2)
+    expectEqual(flushTimers(), 1, "scheduled refreshes")
+end)
+
+check("label updates when late item data arrives", function()
+    local lateLink = "|cffffffff|Hitem:9999|h[Late Item]|h|r"
+    putItem(0, 5, lateLink, 1)
+    fireEvent("BAG_UPDATE", 0)
+    flushTimers()
+    local textBeforeLoad = createdFontStrings[1].text
+
+    defineItem(lateLink, "Late Item", 7)
+    fireEvent("GET_ITEM_INFO_RECEIVED", 9999, true)
+    flushTimers()
+
+    local expectedText = InventoryValue.Money:FormatWithIcons(50127)
+    expectEqual(textBeforeLoad, InventoryValue.Money:FormatWithIcons(50120), "text before load")
+    expectEqual(createdFontStrings[1].text, expectedText, "text after load")
+end)
+
+check("slash command is registered with the client", function()
+    expectEqual(SLASH_INVENTORYVALUE1, "/iv", "slash alias")
 end)
 
 check("slash command prints the bag total", function()

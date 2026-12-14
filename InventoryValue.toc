@@ -9,6 +9,7 @@
 # Confirm in game with: /dump select(4, GetBuildInfo())
 
 Core.lua
+Scheduler.lua
 Container.lua
 Money.lua
 Valuation.lua

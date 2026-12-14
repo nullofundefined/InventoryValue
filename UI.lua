@@ -128,6 +128,11 @@ InventoryValue:RegisterEvent("PLAYER_LOGIN", function()
     UI:Initialize()
 end)
 
-InventoryValue:RegisterEvent("BAG_UPDATE", function()
+local requestRefresh = InventoryValue.Scheduler:CreateCoalescedTask(function()
     UI:Refresh()
 end)
+
+-- BAG_UPDATE fires once per bag, and GET_ITEM_INFO_RECEIVED fires once per item
+-- whose data finished loading. Both only ask for a refresh; they are merged.
+InventoryValue:RegisterEvent("BAG_UPDATE", requestRefresh)
+InventoryValue:RegisterEvent("GET_ITEM_INFO_RECEIVED", requestRefresh)
