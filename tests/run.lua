@@ -1575,34 +1575,37 @@ check("the dev addon loads against the shared addon table", function()
     expectEqual(devNamespace.MathWindow ~= nil, true, "math window module")
 end)
 
-check("a row is written out as the math behind it", function()
-    local describe = devNamespace.MathWindow.DescribeRow
-    local countedText = describe({
-        bagId = 0, slotIndex = 3, name = "Worn Sword", count = 2, vendorUnitCopper = 50000,
-        auctionUnitCopper = 100000, vendorStatus = "counted", auctionStatus = "counted",
-    })
-    local leftOutText = describe({
-        bagId = 1, slotIndex = 7, name = "Healing Potion", count = 3, vendorUnitCopper = 300,
-        vendorStatus = "left out", auctionStatus = "left out",
-        exclusionReason = "consumable category not counted",
-    })
-    local loadingText = describe({ bagId = 0, slotIndex = 5, link = "item:9999", count = 1, vendorStatus = "loading" })
+check("the counted rows of one table are listed largest first and added up", function()
+    local listCountedRows = devNamespace.MathWindow.ListCountedRows
+    local rows = {
+        { bagId = 0, slotIndex = 1, name = "Linen Cloth", count = 20, vendorUnitCopper = 5, vendorStatus = "counted" },
+        { bagId = 0, slotIndex = 2, name = "Healing Potion", count = 3, vendorUnitCopper = 300, vendorStatus = "left out" },
+        { bagId = 0, slotIndex = 3, name = "A Sword With A Very Long Name", count = 1, vendorUnitCopper = 50000, vendorStatus = "counted" },
+        { bagId = 0, slotIndex = 4, link = "item:9999", count = 1, vendorStatus = "loading" },
+        { bagId = 0, slotIndex = 5, name = "Ore", count = 1, vendorUnitCopper = 0, vendorStatus = "no vendor price" },
+    }
+    local listing = listCountedRows(rows, "vendorStatus", "vendorUnitCopper")
 
-    expectEqual(countedText, "0:3  Worn Sword x2  vendor 5g each = 10g  auction 10g each = 20g"
-        .. "  [vendor: counted] [auction: counted]", "counted row")
-    expectEqual(leftOutText, "1:7  Healing Potion x3  vendor 3s each = 9s  auction -"
-        .. "  [vendor: left out (consumable category not counted)]"
-        .. " [auction: left out (consumable category not counted)]", "left out row")
-    expectEqual(loadingText, "0:5  item:9999 x1  vendor -  auction -  [vendor: loading]", "loading row")
+    expectEqual(#listing.entries, 2, "counted rows")
+    expectEqual(listing.entries[1].itemText, "A Sword With ... x1", "long names are cut")
+    expectEqual(listing.entries[1].valueText, "5g", "largest first")
+    expectEqual(listing.entries[2].itemText, "Linen Cloth x20", "second entry")
+    expectEqual(listing.entries[2].valueText, "1s", "stack value")
+    expectEqual(listing.totalCopper, 50100, "total of the listed rows")
 end)
 
-check("/iv debug opens a paged window with the totals and the rows", function()
+check("a total that differs from the bag bar is called out", function()
+    local formatTotal = devNamespace.MathWindow.FormatTotal
+    expectEqual(formatTotal(50100, 50100), "Total: 5g 1s", "matching total")
+    expectEqual(formatTotal(50100, 40000), "Total: 5g 1s (the bag bar shows 4g)", "different total")
+end)
+
+check("/iv debug opens a window with a table for each total, paged together", function()
     local savedBag = bags[0]
     createBag(0, 17)
     for slotIndex = 1, 17 do
         putItem(0, slotIndex, SWORD_LINK, 1)
     end
-    local fontStringsBefore = #optionsWidgets.fontStrings
     local buttonsBefore = #optionsWidgets.buttons
 
     local originalCreateFrame = CreateFrame
@@ -1618,49 +1621,75 @@ check("/iv debug opens a paged window with the totals and the rows", function()
     SlashCmdList["INVENTORYVALUE"]("debug")
     CreateFrame = originalCreateFrame
 
-    local function hasText(expectedText)
-        for index = fontStringsBefore + 1, #optionsWidgets.fontStrings do
-            if optionsWidgets.fontStrings[index].text == expectedText then
-                return true
-            end
-        end
-        return false
-    end
-    local function countRowTexts()
-        local rowCount = 0
-        for index = fontStringsBefore + 1, #optionsWidgets.fontStrings do
-            local fontString = optionsWidgets.fontStrings[index]
-            if fontString.shown ~= false and fontString.text:find("^%d+:%d+  ") then
-                rowCount = rowCount + 1
-            end
-        end
-        return rowCount
-    end
     local nextButton, previousButton
     for index = buttonsBefore + 1, #optionsWidgets.buttons do
         local button = optionsWidgets.buttons[index]
         if button.text == "Next" then nextButton = button end
         if button.text == "Previous" then previousButton = button end
     end
+    local function shownLines(lines)
+        local shownCount = 0
+        for _, line in ipairs(lines) do
+            if line.shown ~= false and line.text ~= "" then
+                shownCount = shownCount + 1
+            end
+        end
+        return shownCount
+    end
 
+    local tables = devNamespace.MathWindow.tables
     local scan = InventoryValue.Valuation:ScanBags()
-    local totalRowCount = #scan.rows + #InventoryValue.Valuation:ScanReagentBag().rows
-    local firstPageRows = countRowTexts()
-    local pageOneText = hasText("Page 1 of 2")
+    local reagentScan = InventoryValue.Valuation:ScanReagentBag()
+    local money = InventoryValue.Money
+    local firstEntry = scan.items[1]
+    local firstPage = {
+        lines = shownLines(tables.bag.vendor.itemLines),
+        firstItemText = tables.bag.vendor.itemLines[1].text,
+        firstValueText = tables.bag.vendor.valueLines[1].text,
+    }
+    local totalText = tables.bag.vendor.totalLine.text
+    local reagentTotalText = tables.reagent.vendor.totalLine.text
+    local auctionNote = tables.bag.auction.itemLines[1].text
+    local auctionTotalText = tables.bag.auction.totalLine.text
+    local titles = { tables.bag.title.text, tables.reagent.title.text }
+    local pageOneText = tables.pageText.text
+
     nextButton.scripts["OnClick"](nextButton)
-    local secondPageRows = countRowTexts()
-    local pageTwoText = hasText("Page 2 of 2")
+    local secondPageLines = shownLines(tables.bag.vendor.itemLines)
+    local pageTwoText = tables.pageText.text
     previousButton.scripts["OnClick"](previousButton)
+    local backOnFirstPage = shownLines(tables.bag.vendor.itemLines)
     bags[0] = savedBag
 
-    expectEqual(hasText("Main bags - vendor total: " .. InventoryValue.Money:FormatShort(scan.totalCopper)
-        .. ", the rows add up to: " .. InventoryValue.Money:FormatShort(scan.totalCopper)), true, "main bags line")
-    expectEqual(hasText("Auction prices are off"), true, "auction line")
-    expectEqual(totalRowCount > 15 and totalRowCount <= 30, true, "two pages of rows")
-    expectEqual(pageOneText, true, "first page number")
-    expectEqual(firstPageRows, 15, "rows on the first page")
-    expectEqual(secondPageRows, totalRowCount - 15, "rows on the second page")
-    expectEqual(pageTwoText, true, "second page number")
+    expectEqual(titles[1], "BAG", "left panel title")
+    expectEqual(titles[2], "REAGENT", "right panel title")
+    expectEqual(firstPage.lines, 15, "rows on the first page")
+    expectEqual(firstPage.firstItemText, firstEntry.name .. " x" .. firstEntry.count, "largest item first")
+    expectEqual(firstPage.firstValueText, money:FormatShort(firstEntry.stackCopper), "its value")
+    expectEqual(totalText, "Total: " .. money:FormatShort(scan.totalCopper), "bag vendor total")
+    expectEqual(reagentTotalText, "Total: " .. money:FormatShort(reagentScan.totalCopper), "reagent vendor total")
+    expectEqual(auctionNote, "Auction prices are off", "auction table note")
+    expectEqual(auctionTotalText, "Total: -", "auction total when off")
+    expectEqual(pageOneText, "Page 1 of 2", "first page number")
+    expectEqual(secondPageLines, #scan.items - 15, "rows on the second page")
+    expectEqual(pageTwoText, "Page 2 of 2", "second page number")
+    expectEqual(backOnFirstPage, 15, "back on the first page")
+end)
+
+check("the auction table lists what counts at auction", function()
+    installAuctionAddons({ [SWORD_LINK] = 90000 }, {})
+    InventoryValue.AuctionPrices:SetEnabled(true)
+    devNamespace.MathWindow:Refresh()
+    local tables = devNamespace.MathWindow.tables
+    local scan = InventoryValue.Valuation:ScanBags()
+    local firstText = tables.bag.auction.itemLines[1].text
+    local totalText = tables.bag.auction.totalLine.text
+    local valueText = tables.bag.auction.valueLines[1].text
+    removeAuctionAddons()
+
+    expectEqual(firstText:find(" x%d+$") ~= nil, true, "an item line")
+    expectEqual(valueText, InventoryValue.Money:FormatShort(90000 * tonumber(firstText:match(" x(%d+)$"))), "stack value")
+    expectEqual(totalText, "Total: " .. InventoryValue.Money:FormatShort(scan.auctionCopper), "auction total")
 end)
 
 check("hide command hides the label", function()
