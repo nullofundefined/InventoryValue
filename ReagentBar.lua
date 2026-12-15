@@ -6,7 +6,10 @@ local _, InventoryValue = ...
 local ReagentBar = {}
 InventoryValue.ReagentBar = ReagentBar
 
+-- Sizes as measured on the money bar of the main bags. The middle piece
+-- stretches between the two ends, so it takes its height from them.
 local BAR_HEIGHT = 17
+local END_WIDTH = 8
 local TEXT_INSET = 8
 -- Distances from the window edges, matching where the client puts the slots.
 local LEFT_INSET = 8
@@ -18,15 +21,17 @@ local lastScan = nil
 
 local function createBarArt(bar)
     local leftArt = bar:CreateTexture(nil, "BACKGROUND")
-    leftArt:SetAtlas("common-coinbox-left", true)
+    leftArt:SetAtlas("common-coinbox-left")
+    leftArt:SetSize(END_WIDTH, BAR_HEIGHT)
     leftArt:SetPoint("LEFT", bar, "LEFT", 0, 0)
 
     local rightArt = bar:CreateTexture(nil, "BACKGROUND")
-    rightArt:SetAtlas("common-coinbox-right", true)
+    rightArt:SetAtlas("common-coinbox-right")
+    rightArt:SetSize(END_WIDTH, BAR_HEIGHT)
     rightArt:SetPoint("RIGHT", bar, "RIGHT", 0, 0)
 
     local centerArt = bar:CreateTexture(nil, "BACKGROUND")
-    centerArt:SetAtlas("_common-coinbox-center", true)
+    centerArt:SetAtlas("_common-coinbox-center")
     centerArt:SetPoint("TOPLEFT", leftArt, "TOPRIGHT", 0, 0)
     centerArt:SetPoint("BOTTOMRIGHT", rightArt, "BOTTOMLEFT", 0, 0)
 end

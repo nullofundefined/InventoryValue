@@ -48,7 +48,10 @@ local function createStubFrame(frameName)
     function stubFrame:GetID() return 0 end
     function stubFrame:CreateTexture()
         local texture = {}
-        function texture:SetAtlas(atlasName) self.atlasName = atlasName end
+        function texture:SetAtlas(atlasName, useAtlasSize)
+            self.atlasName, self.useAtlasSize = atlasName, useAtlasSize
+        end
+        function texture:SetSize(width, height) self.width, self.height = width, height end
         function texture:SetPoint() end
         self.textures = self.textures or {}
         self.textures[#self.textures + 1] = texture
@@ -1219,6 +1222,17 @@ check("the reagent bag window gets a bar with its own value", function()
     expectEqual(bar.hidden, false, "bar shown")
     expectEqual(bar.label.text, InventoryValue.Money:FormatWithIcons(50000), "bar text")
     expectEqual(bar.textures[1].atlasName, "common-coinbox-left", "left art")
+end)
+
+check("the bar art has the size the money bar uses", function()
+    for _, texture in ipairs(findReagentBar().textures) do
+        expectEqual(texture.useAtlasSize, nil, texture.atlasName .. " default size")
+    end
+    for _, capIndex in ipairs({ 1, 2 }) do
+        local capArt = findReagentBar().textures[capIndex]
+        expectEqual(capArt.width, 8, capArt.atlasName .. " width")
+        expectEqual(capArt.height, 17, capArt.atlasName .. " height")
+    end
 end)
 
 check("the bar is hidden when its window shows another bag", function()
