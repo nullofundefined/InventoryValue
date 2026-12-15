@@ -87,10 +87,15 @@ local itemDatabase = {}
 local TRADE_GOODS_CLASS_ID = 7
 local TRADE_GOODS_SUBCLASS_ID = 5
 
-local function defineItem(itemLink, name, sellPrice, classID, subclassID)
+local POOR_QUALITY = 0
+local COMMON_QUALITY = 1
+local UNCOMMON_QUALITY = 2
+
+local function defineItem(itemLink, name, sellPrice, classID, subclassID, quality)
     itemDatabase[itemLink] = {
         name = name,
         sellPrice = sellPrice,
+        quality = quality or UNCOMMON_QUALITY,
         classID = classID or TRADE_GOODS_CLASS_ID,
         subclassID = subclassID or TRADE_GOODS_SUBCLASS_ID,
     }
@@ -104,7 +109,7 @@ function C_Item.GetItemInfo(itemLink)
     if item == nil then
         return nil
     end
-    return item.name, itemLink, 2, 1, 1, "Trade Goods", "", 20, "", "", item.sellPrice,
+    return item.name, itemLink, item.quality, 1, 1, "Trade Goods", "", 20, "", "", item.sellPrice,
         item.classID, item.subclassID
 end
 
@@ -131,6 +136,9 @@ local function getBagSlot(bagId, slotIndex)
     return bag.slots[slotIndex]
 end
 
+-- The slots sold with UseContainerItem, as "bagId:slotIndex", in call order.
+local soldSlots = {}
+
 -- Slots whose item belongs to an equipment set, keyed "bagId:slotIndex".
 local slotsInEquipmentSet = {}
 
@@ -140,6 +148,11 @@ C_Container = {
             return true, "Tank, Ret"
         end
         return false, ""
+    end,
+    -- Selling at a vendor empties the slot, and the call is recorded.
+    UseContainerItem = function(bagId, slotIndex)
+        soldSlots[#soldSlots + 1] = bagId .. ":" .. slotIndex
+        bags[bagId].slots[slotIndex] = nil
     end,
     GetContainerNumSlots = function(bagId)
         local bag = bags[bagId]
@@ -656,37 +669,46 @@ check("the options window lists categories and saves the choices", function()
     openOptionsWindow()
     local checkButtons = optionsWidgets.checkButtons
 
-    expectEqual(#checkButtons, 12, "toggles, two auction sources and one checkbox per category")
-    expectEqual(checkButtons[3].checked, false, "auction prices start unticked")
-    checkButtons[3]:SetChecked(true)
-    checkButtons[3].scripts["OnClick"](checkButtons[3])
+    expectEqual(#checkButtons, 13, "toggles, two auction sources and one checkbox per category")
+    expectEqual(checkButtons[4].checked, false, "auction prices start unticked")
+    checkButtons[4]:SetChecked(true)
+    checkButtons[4].scripts["OnClick"](checkButtons[4])
     expectEqual(InventoryValue.settings.useAuctionPrices, true, "ticking turns auction prices on")
-    expectEqual(checkButtons[4].checked, true, "TSM is selected first")
-    checkButtons[5]:SetChecked(true)
-    checkButtons[5].scripts["OnClick"](checkButtons[5])
+    expectEqual(checkButtons[5].checked, true, "TSM is selected first")
+    checkButtons[6]:SetChecked(true)
+    checkButtons[6].scripts["OnClick"](checkButtons[6])
     expectEqual(InventoryValue.settings.auctionSource, "auctionator", "chosen source")
-    expectEqual(checkButtons[4].checked, false, "only one source is ticked")
-    checkButtons[3]:SetChecked(false)
-    checkButtons[3].scripts["OnClick"](checkButtons[3])
+    expectEqual(checkButtons[5].checked, false, "only one source is ticked")
+    checkButtons[4]:SetChecked(false)
+    checkButtons[4].scripts["OnClick"](checkButtons[4])
     expectEqual(InventoryValue.settings.useAuctionPrices, false, "unticking turns auction prices off")
     removeAuctionAddons()
     expectEqual(checkButtons[1].checked, true, "vendor marks start ticked")
-    expectEqual(checkButtons[2].checked, false, "profession tools start unticked")
-    expectEqual(checkButtons[7].checked, false, "potions start unticked")
+    expectEqual(checkButtons[2].checked, true, "auto-sell grey items starts ticked")
+    expectEqual(checkButtons[3].checked, false, "profession tools start unticked")
+    expectEqual(checkButtons[8].checked, false, "potions start unticked")
 
-    checkButtons[7]:SetChecked(true)
-    checkButtons[7].scripts["OnClick"](checkButtons[7])
+    checkButtons[8]:SetChecked(true)
+    checkButtons[8].scripts["OnClick"](checkButtons[8])
     local isCountedAfterTick = InventoryValue.Exclusions:IsSubclassCounted(1)
-    checkButtons[7]:SetChecked(false)
-    checkButtons[7].scripts["OnClick"](checkButtons[7])
+    checkButtons[8]:SetChecked(false)
+    checkButtons[8].scripts["OnClick"](checkButtons[8])
 
-    checkButtons[2]:SetChecked(true)
-    checkButtons[2].scripts["OnClick"](checkButtons[2])
+    checkButtons[3]:SetChecked(true)
+    checkButtons[3].scripts["OnClick"](checkButtons[3])
     local areToolsCountedAfterTick = InventoryValue.Exclusions:AreProfessionToolsCounted()
-    checkButtons[2]:SetChecked(false)
-    checkButtons[2].scripts["OnClick"](checkButtons[2])
+    checkButtons[3]:SetChecked(false)
+    checkButtons[3].scripts["OnClick"](checkButtons[3])
     expectEqual(areToolsCountedAfterTick, true, "ticking counts tools")
     expectEqual(InventoryValue.Exclusions:AreProfessionToolsCounted(), false, "unticking ignores tools")
+
+    checkButtons[2]:SetChecked(false)
+    checkButtons[2].scripts["OnClick"](checkButtons[2])
+    local isAutoSellOffAfterUntick = InventoryValue.settings.autoSellGrey
+    checkButtons[2]:SetChecked(true)
+    checkButtons[2].scripts["OnClick"](checkButtons[2])
+    expectEqual(isAutoSellOffAfterUntick, false, "unticking turns auto-sell off")
+    expectEqual(InventoryValue.settings.autoSellGrey, true, "ticking turns it on again")
 
     checkButtons[1]:SetChecked(false)
     checkButtons[1].scripts["OnClick"](checkButtons[1])
@@ -1725,6 +1747,106 @@ check("hide command hides the label", function()
         end
     end
     expectEqual(checkedButtons, 3, "checked buttons")
+end)
+
+-- ---------------------------------------------------------------------------
+-- Auto-sell grey items
+-- ---------------------------------------------------------------------------
+
+local function greyLink(itemId, name)
+    return "|cff9d9d9d|Hitem:" .. itemId .. "::::::::|h[" .. name .. "]|h|r"
+end
+
+-- Bags with one item of each kind the sale must tell apart.
+local function setUpBagsForAutoSell()
+    local greyStack = greyLink(3001, "Grey Stack")
+    local whiteItem = greyLink(3002, "White Item")
+    local greyWithoutPrice = greyLink(3003, "Grey Without Price")
+    local greySetItem = greyLink(3004, "Grey Set Item")
+    local greyIgnored = greyLink(4242, "Grey Ignored")
+    local greyTool = greyLink(6219, "Grey Tool")
+    local greyAlwaysIgnored = greyLink(11122, "Grey Carrot")
+    local greyReagent = greyLink(3005, "Grey Reagent")
+    defineItem(greyStack, "Grey Stack", 10, nil, nil, POOR_QUALITY)
+    defineItem(whiteItem, "White Item", 100, nil, nil, COMMON_QUALITY)
+    defineItem(greyWithoutPrice, "Grey Without Price", 0, nil, nil, POOR_QUALITY)
+    defineItem(greySetItem, "Grey Set Item", 10, nil, nil, POOR_QUALITY)
+    defineItem(greyIgnored, "Grey Ignored", 10, nil, nil, POOR_QUALITY)
+    defineItem(greyTool, "Grey Tool", 10, nil, nil, POOR_QUALITY)
+    defineItem(greyAlwaysIgnored, "Grey Carrot", 10, nil, nil, POOR_QUALITY)
+    defineItem(greyReagent, "Grey Reagent", 7, nil, nil, POOR_QUALITY)
+
+    createBag(0, 10)
+    putItem(0, 1, greyStack, 5)
+    putItem(0, 2, whiteItem, 1)
+    putItem(0, 3, greyWithoutPrice, 1)
+    putItem(0, 4, greySetItem, 1)
+    putItem(0, 5, greyIgnored, 1)
+    putItem(0, 6, greyTool, 1)
+    putItem(0, 7, UNKNOWN_LINK, 1)
+    putItem(0, 8, greyAlwaysIgnored, 1)
+    createBag(1, 4)
+    createBag(5, 4)
+    putItem(5, 1, greyReagent, 2)
+    slotsInEquipmentSet["0:4"] = true
+    InventoryValue.Exclusions:AddIgnoredItem(4242)
+    soldSlots = {}
+    chatLines = {}
+end
+
+local function tearDownBagsForAutoSell()
+    slotsInEquipmentSet["0:4"] = nil
+    InventoryValue.Exclusions:RemoveIgnoredItem(4242)
+    InventoryValue.settings.autoSellGrey = true
+end
+
+check("a vendor window sells exactly the grey items that may be sold", function()
+    setUpBagsForAutoSell()
+    fireEvent("MERCHANT_SHOW")
+    local soldAtVendor = soldSlots
+    local soldLine = chatLines[#chatLines]
+    fireEvent("MERCHANT_CLOSED")
+    tearDownBagsForAutoSell()
+
+    expectEqual(table.concat(soldAtVendor, ","), "0:1,5:1", "sold slots")
+    expectEqual(soldLine:find("Sold 7 grey items for " .. InventoryValue.Money:FormatShort(64), 1, true) ~= nil,
+        true, "chat line: " .. soldLine)
+end)
+
+check("with the option off the vendor window sells nothing", function()
+    setUpBagsForAutoSell()
+    InventoryValue.settings.autoSellGrey = false
+    fireEvent("MERCHANT_SHOW")
+    local soldAtVendor = #soldSlots
+    local lineCount = #chatLines
+    fireEvent("MERCHANT_CLOSED")
+    tearDownBagsForAutoSell()
+
+    expectEqual(soldAtVendor, 0, "sold slots")
+    expectEqual(lineCount, 0, "chat lines")
+end)
+
+check("nothing to sell means nothing is said", function()
+    setUpBagsForAutoSell()
+    fireEvent("MERCHANT_SHOW")
+    fireEvent("MERCHANT_CLOSED")
+    chatLines = {}
+    fireEvent("MERCHANT_SHOW")
+    local lineCount = #chatLines
+    fireEvent("MERCHANT_CLOSED")
+    tearDownBagsForAutoSell()
+
+    expectEqual(lineCount, 0, "chat lines on the second visit")
+end)
+
+check("bag changes without a vendor sell nothing", function()
+    setUpBagsForAutoSell()
+    fireEvent("BAG_UPDATE")
+    flushTimers()
+    local soldWithoutVendor = #soldSlots
+    tearDownBagsForAutoSell()
+
+    expectEqual(soldWithoutVendor, 0, "sold slots")
 end)
 
 -- ---------------------------------------------------------------------------

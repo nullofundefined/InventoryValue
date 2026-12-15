@@ -12,7 +12,8 @@ end
 if type(containerApi.GetContainerNumSlots) ~= "function"
     or type(containerApi.GetContainerItemLink) ~= "function"
     or type(containerApi.GetContainerItemInfo) ~= "function"
-    or type(containerApi.GetContainerItemEquipmentSetInfo) ~= "function" then
+    or type(containerApi.GetContainerItemEquipmentSetInfo) ~= "function"
+    or type(containerApi.UseContainerItem) ~= "function" then
     error("InventoryValue: this client does not provide the container API")
 end
 
@@ -23,6 +24,11 @@ end
 -- True when the item in this occupied slot is soulbound, so it cannot be auctioned.
 function Container:IsBound(bagId, slotIndex)
     return containerApi.GetContainerItemInfo(bagId, slotIndex).isBound
+end
+
+-- Sells the item in this slot when a vendor window is open.
+function Container:Sell(bagId, slotIndex)
+    containerApi.UseContainerItem(bagId, slotIndex)
 end
 
 -- True when the item in this slot belongs to one of the player's equipment sets.

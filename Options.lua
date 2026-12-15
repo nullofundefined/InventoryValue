@@ -1,7 +1,7 @@
 local _, InventoryValue = ...
 
 -- A small window with the addon's choices: whether counted items are marked at
--- a vendor, whether profession tools count, whether auction
+-- a vendor, whether grey items sell by themselves, whether profession tools count, whether auction
 -- prices show and from which addon, which consumable categories count toward
 -- the total, and which single items to ignore (IgnoreList.lua).
 -- Everything not ticked in the category list is left out of the total.
@@ -17,11 +17,13 @@ local ROW_HEIGHT = 26
 local SECTION_GAP = 12
 local SUB_ROW_INDENT = 22
 -- Tick boxes that are always there above the hint: the vendor marks, the
--- profession tools and the auction prices. The auction source rows come below.
-local FIXED_TOGGLE_ROW_COUNT = 3
+-- grey item sale, the profession tools and the auction prices. The auction
+-- source rows come below.
+local FIXED_TOGGLE_ROW_COUNT = 4
 
 local optionsFrame = nil
 local vendorMarksCheckButton = nil
+local autoSellCheckButton = nil
 local professionToolsCheckButton = nil
 local auctionCheckButton = nil
 local sourceCheckButtons = {}
@@ -49,8 +51,17 @@ local function createVendorMarksRow(parentFrame)
     return checkButton
 end
 
-local function createProfessionToolsRow(parentFrame)
+local function createAutoSellRow(parentFrame)
     local rowTop = PADDING + TITLE_HEIGHT + ROW_HEIGHT
+    local checkButton = createCheckRow(parentFrame, rowTop, PADDING, "Sell grey items when a vendor opens")
+    checkButton:SetScript("OnClick", function(self)
+        InventoryValue.settings.autoSellGrey = self:GetChecked()
+    end)
+    return checkButton
+end
+
+local function createProfessionToolsRow(parentFrame)
+    local rowTop = PADDING + TITLE_HEIGHT + 2 * ROW_HEIGHT
     local checkButton = createCheckRow(parentFrame, rowTop, PADDING, "Count profession tools")
     checkButton:SetScript("OnClick", function(self)
         InventoryValue.Exclusions:SetProfessionToolsCounted(self:GetChecked())
@@ -67,7 +78,7 @@ local function showAuctionChoices()
 end
 
 local function createAuctionRow(parentFrame)
-    local rowTop = PADDING + TITLE_HEIGHT + 2 * ROW_HEIGHT
+    local rowTop = PADDING + TITLE_HEIGHT + 3 * ROW_HEIGHT
     local checkButton = createCheckRow(parentFrame, rowTop, PADDING, "Show auction prices")
     checkButton:SetScript("OnClick", function(self)
         InventoryValue.AuctionPrices:SetEnabled(self:GetChecked())
@@ -134,6 +145,7 @@ local function createOptionsFrame()
     frame.TitleText:SetText("Inventory Value")
 
     vendorMarksCheckButton = createVendorMarksRow(frame)
+    autoSellCheckButton = createAutoSellRow(frame)
     professionToolsCheckButton = createProfessionToolsRow(frame)
     auctionCheckButton = createAuctionRow(frame)
     createSourceRows(frame, sources)
@@ -155,6 +167,7 @@ end
 
 local function showCurrentChoices()
     vendorMarksCheckButton:SetChecked(InventoryValue.settings.vendorMarks)
+    autoSellCheckButton:SetChecked(InventoryValue.settings.autoSellGrey)
     professionToolsCheckButton:SetChecked(InventoryValue.Exclusions:AreProfessionToolsCounted())
     for _, checkButton in ipairs(categoryCheckButtons) do
         checkButton:SetChecked(InventoryValue.Exclusions:IsSubclassCounted(checkButton.subclassId))

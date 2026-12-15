@@ -38,6 +38,7 @@ end)
 local DEFAULT_SETTINGS = {
     showLabel = true,
     vendorMarks = true,
+    autoSellGrey = true,
     countProfessionTools = false,
     useAuctionPrices = false,
 }

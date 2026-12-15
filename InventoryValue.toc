@@ -17,6 +17,7 @@ AuctionPrices.lua
 Valuation.lua
 Highlight.lua
 VendorMarks.lua
+AutoSell.lua
 BagWindowRoom.lua
 ReagentBar.lua
 IgnoreList.lua

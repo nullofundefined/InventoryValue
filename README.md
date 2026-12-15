@@ -24,6 +24,11 @@ Enable **Inventory Value** on the addon list, then reload the UI.
   gets a small banker symbol on its top right corner and a soft cyan glow
   inside its slot. Consumables you left out, and items with no vendor price,
   get none. The marks go away when you close the vendor. `/iv options` turns them on or off.
+- When a vendor window opens, grey items are sold for you, in the main bags
+  and the reagent bag, and one chat line says how many and for how much. The
+  same items that stay out of the total stay in your bags: equipment set items,
+  ignored items, the always-ignored items and profession tools, and grey items
+  a vendor does not buy. It is on by default; `/iv options` turns it off.
 - Hover the total for a short summary (sellable stacks, items without vendor
   value, consumables left out, items still loading).
 - Consumables (potions, elixirs, flasks, food, scrolls, ...) are left out of the

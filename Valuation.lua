@@ -17,6 +17,10 @@ local CLEARLY_MORE_FACTOR = 2
 -- Backpack plus the four equipped bag slots. The reagent bag has its own total.
 local INVENTORY_BAG_IDS = { 0, 1, 2, 3, 4 }
 local REAGENT_BAG_IDS = { Valuation.REAGENT_BAG_ID }
+local ALL_BAG_IDS = { 0, 1, 2, 3, 4, Valuation.REAGENT_BAG_ID }
+
+-- The quality number the client gives grey items.
+local POOR_QUALITY = 0
 
 -- Reads every item in the given bags and adds up what a vendor would pay.
 -- Each entry in `items` also carries its `bagId` and `slotIndex`.
@@ -27,7 +31,8 @@ local REAGENT_BAG_IDS = { Valuation.REAGENT_BAG_ID }
 --   unknownLinks       = item links whose data has not loaded yet,
 --   noVendorValueCount = number of stacks a vendor would not buy,
 --   rows               = one entry per stack, in bag order, with what was decided
---                        and why (`vendorStatus` is "counted", "no vendor price",
+--                        and why (`quality` is the item quality number;
+--                        `vendorStatus` is "counted", "no vendor price",
 --                        "left out" or "loading"; `auctionStatus` is nil, "counted",
 --                        "soulbound", "no price" or "left out"; plus the prices
 --                        and `exclusionReason`),
@@ -70,7 +75,7 @@ local function scanBagList(bagIds)
                     link = bagItem.link, bagId = bagId, slotIndex = slotIndex, count = bagItem.count,
                 }
                 scan.rows[#scan.rows + 1] = row
-                local name, _, _, _, _, _, _, _, _, _, sellPrice, classID, subclassID = C_Item.GetItemInfo(bagItem.link)
+                local name, _, quality, _, _, _, _, _, _, _, sellPrice, classID, subclassID = C_Item.GetItemInfo(bagItem.link)
                 if name == nil then
                     row.vendorStatus = "loading"
                     scan.unknownLinks[#scan.unknownLinks + 1] = bagItem.link
@@ -80,6 +85,7 @@ local function scanBagList(bagIds)
                     local exclusionReason = InventoryValue.Exclusions:GetExclusionReason(bagItem.itemId, classID,
                         subclassID, InventoryValue.Container:IsInEquipmentSet(bagId, slotIndex))
                     row.name = name
+                    row.quality = quality
                     row.vendorUnitCopper = unitCopper
                     row.exclusionReason = exclusionReason
 
@@ -149,4 +155,23 @@ end
 
 function Valuation:ScanReagentBag()
     return scanBagList(REAGENT_BAG_IDS)
+end
+
+-- The grey stacks in every bag that a vendor buys and that no exclusion keeps:
+-- the same rule that counts a stack toward the vendor total. Stacks whose data
+-- has not loaded yet are not listed. Each entry has `bagId`, `slotIndex`,
+-- `count` and `stackCopper`.
+function Valuation:ListSellableGreyStacks()
+    local greyStacks = {}
+    for _, row in ipairs(scanBagList(ALL_BAG_IDS).rows) do
+        if row.vendorStatus == "counted" and row.quality == POOR_QUALITY then
+            greyStacks[#greyStacks + 1] = {
+                bagId = row.bagId,
+                slotIndex = row.slotIndex,
+                count = row.count,
+                stackCopper = row.vendorUnitCopper * row.count,
+            }
+        end
+    end
+    return greyStacks
 end
