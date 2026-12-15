@@ -176,10 +176,14 @@ function ClearCursor()
     cursorContents = nil
 end
 
--- Like the client: runs the hook after the original function.
-function hooksecurefunc(functionName, hook)
-    local originalFunction = _G[functionName]
-    _G[functionName] = function(...)
+-- Like the client: runs the hook after the original function. The function is
+-- a global, or a method when an object comes first.
+function hooksecurefunc(target, functionName, hook)
+    if type(target) == "string" then
+        target, functionName, hook = _G, target, functionName
+    end
+    local originalFunction = target[functionName]
+    target[functionName] = function(...)
         local results = originalFunction(...)
         hook(...)
         return results
@@ -1154,6 +1158,34 @@ function reagentWindow:EnumerateValidItems()
     end
 end
 
+-- The client's own layout, as measured in game: slots hang from the bottom
+-- right corner of the window.
+local CLIENT_HEIGHT = 140
+local CLIENT_SLOT_OFFSETS = { 9, 51 }
+
+local function addPosition(itemButton)
+    function itemButton:GetPoint()
+        return "BOTTOMRIGHT", reagentWindow, "BOTTOMRIGHT", -7, self.offsetY
+    end
+    function itemButton:SetPoint(_, _, _, _, offsetY)
+        self.offsetY = offsetY
+    end
+end
+for _, itemButton in ipairs(reagentButtons) do
+    addPosition(itemButton)
+end
+
+reagentWindow.height = CLIENT_HEIGHT
+function reagentWindow:GetHeight() return self.height end
+function reagentWindow:SetHeight(height) self.height = height end
+function reagentWindow:UpdateFrameSize() self.height = CLIENT_HEIGHT end
+function reagentWindow:UpdateItemLayout()
+    for buttonIndex, itemButton in ipairs(reagentButtons) do
+        itemButton.offsetY = CLIENT_SLOT_OFFSETS[buttonIndex]
+    end
+end
+reagentWindow:UpdateItemLayout()
+
 local function findReagentBar()
     for _, frame in ipairs(createdFrames) do
         if frame.parentFrame == reagentWindow then
@@ -1205,6 +1237,41 @@ check("a vendor window marks the counted items in the reagent bag", function()
     expectEqual(countedHasCoin, true, "coin on the counted item")
     expectEqual(countedHasBorder, true, "glow on the counted item")
     expectEqual(excludedHasCoin, false, "coin on the potion")
+end)
+
+local function expectLayout(height, firstOffset, secondOffset, description)
+    expectEqual(reagentWindow.height, height, description .. ": window height")
+    expectEqual(reagentButtons[1].offsetY, firstOffset, description .. ": first slot")
+    expectEqual(reagentButtons[2].offsetY, secondOffset, description .. ": second slot")
+end
+
+check("the reagent window grows and lifts its slots, only once", function()
+    InventoryValue.UI:Refresh()
+    InventoryValue.UI:Refresh()
+    expectLayout(160, 29, 71, "after two refreshes")
+end)
+
+check("the room stays when the client lays the window out again", function()
+    reagentWindow:UpdateFrameSize()
+    reagentWindow:UpdateItemLayout()
+    expectLayout(160, 29, 71, "after a client layout")
+    reagentWindow:UpdateItemLayout()
+    expectLayout(160, 29, 71, "after the slots alone")
+end)
+
+check("a window that shows another bag or has its label hidden keeps the client layout", function()
+    reagentWindowBagId = 2
+    InventoryValue.UI:Refresh()
+    expectLayout(140, 9, 51, "another bag")
+    reagentWindowBagId = 5
+    InventoryValue.UI:Refresh()
+
+    InventoryValue.settings.showLabel = false
+    InventoryValue.UI:Refresh()
+    expectLayout(140, 9, 51, "label hidden")
+    InventoryValue.settings.showLabel = true
+    InventoryValue.UI:Refresh()
+    expectLayout(160, 29, 71, "label shown")
 end)
 
 check("hide command hides the label", function()

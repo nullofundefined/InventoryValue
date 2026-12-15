@@ -1,13 +1,17 @@
 local _, InventoryValue = ...
 
--- The reagent bag's own value, in a bar attached just under that bag's window.
--- The window has no money bar of its own and no room for one, so the addon
--- draws one with the same art as the money bar of the main bags.
+-- The reagent bag's own value, in a bar at the bottom of that bag's window.
+-- The window has no money bar of its own, so the addon draws one with the same
+-- art as the money bar of the main bags, in room made by BagWindowRoom.
 local ReagentBar = {}
 InventoryValue.ReagentBar = ReagentBar
 
 local BAR_HEIGHT = 17
 local TEXT_INSET = 8
+-- Distances from the window edges, matching where the client puts the slots.
+local LEFT_INSET = 8
+local RIGHT_INSET = 7
+local BOTTOM_INSET = 8
 local TOOLTIP_TITLE = "Reagent bag vendor value"
 
 local lastScan = nil
@@ -30,8 +34,8 @@ end
 local function createBar(bagWindow)
     local bar = CreateFrame("Button", nil, bagWindow)
     bar:SetHeight(BAR_HEIGHT)
-    bar:SetPoint("TOPLEFT", bagWindow, "BOTTOMLEFT", 0, 0)
-    bar:SetPoint("TOPRIGHT", bagWindow, "BOTTOMRIGHT", 0, 0)
+    bar:SetPoint("BOTTOMLEFT", bagWindow, "BOTTOMLEFT", LEFT_INSET, BOTTOM_INSET)
+    bar:SetPoint("BOTTOMRIGHT", bagWindow, "BOTTOMRIGHT", -RIGHT_INSET, BOTTOM_INSET)
     createBarArt(bar)
 
     local label = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -52,6 +56,23 @@ local function createBar(bagWindow)
     return bar
 end
 
+local function showsReagentBag(bagWindow)
+    return bagWindow:GetID() == InventoryValue.Valuation.REAGENT_BAG_ID
+end
+
+local function updateRoom(bagWindow)
+    InventoryValue.BagWindowRoom:Set(bagWindow,
+        showsReagentBag(bagWindow) and InventoryValue.settings.showLabel)
+end
+
+local function createBarOnWindow(bagWindow)
+    bagWindow.InventoryValueReagentBar = createBar(bagWindow)
+    -- The client lays the window out again at times of its own choosing, which
+    -- undoes the room; put it back straight after.
+    hooksecurefunc(bagWindow, "UpdateFrameSize", updateRoom)
+    hooksecurefunc(bagWindow, "UpdateItemLayout", updateRoom)
+end
+
 -- The client decides which window shows which bag each time a bag opens, so
 -- every window is checked: the bar appears on the one that shows the reagent
 -- bag and is hidden on any other window that had it before.
@@ -62,19 +83,19 @@ function ReagentBar:Update(scan)
     for frameIndex = 1, NUM_CONTAINER_FRAMES do
         local bagWindow = _G["ContainerFrame" .. frameIndex]
         if bagWindow ~= nil then
-            local showsReagentBag = bagWindow:GetID() == InventoryValue.Valuation.REAGENT_BAG_ID
-            if showsReagentBag and bagWindow.InventoryValueReagentBar == nil then
-                bagWindow.InventoryValueReagentBar = createBar(bagWindow)
+            if showsReagentBag(bagWindow) and bagWindow.InventoryValueReagentBar == nil then
+                createBarOnWindow(bagWindow)
             end
 
             local bar = bagWindow.InventoryValueReagentBar
             if bar ~= nil then
                 bar.label:SetText(labelText)
-                if showsReagentBag and InventoryValue.settings.showLabel then
+                if showsReagentBag(bagWindow) and InventoryValue.settings.showLabel then
                     bar:Show()
                 else
                     bar:Hide()
                 end
+                updateRoom(bagWindow)
             end
         end
     end
