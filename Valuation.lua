@@ -32,7 +32,7 @@ local REAGENT_BAG_IDS = { Valuation.REAGENT_BAG_ID }
 --                        "soulbound", "no price" or "left out"; plus the prices
 --                        and `exclusionReason`),
 --   marks              = { { bagId, slotIndex, icon }, ... }: the slots to mark
---                        at a vendor, `icon` being "coin" or "auction",
+--                        at a vendor, `icon` being "vendor" or "auction",
 --   auctionSourceName  = name of the addon the auction prices come from, or nil,
 --   auctionCopper      = what the auction house would give, or nil when auction
 --                        prices are off or the chosen source is not installed,
@@ -128,7 +128,7 @@ local function scanBagList(bagIds)
                         }
                         local isWorthListing = auctionUnitCopper ~= nil
                             and auctionUnitCopper >= CLEARLY_MORE_FACTOR * unitCopper
-                        addMark(scan, bagId, slotIndex, isWorthListing and "auction" or "coin")
+                        addMark(scan, bagId, slotIndex, isWorthListing and "auction" or "vendor")
                     end
                 end
             end

@@ -8,10 +8,10 @@ InventoryValue.Highlight = Highlight
 
 local COMBINED_BAGS_FRAME_NAME = "ContainerFrameCombinedBags"
 
--- A gold coin for "sell to the vendor", the game's auctioneer symbol for
--- "worth much more at the auction house".
+-- The game's banker symbol for "sell to the vendor", and its auctioneer symbol
+-- for "worth much more at the auction house".
 Highlight.ICON_TEXTURES = {
-    coin = "Interface\\MoneyFrame\\UI-GoldIcon",
+    vendor = "Interface\\Minimap\\Tracking\\Banker",
     auction = "Interface\\Minimap\\Tracking\\Auctioneer",
 }
 local ICON_SIZE = 14

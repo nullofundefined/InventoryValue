@@ -942,14 +942,16 @@ local function installStubBagWindow()
     return buttonsBySlot, function() ContainerFrameCombinedBags = originalWindow end
 end
 
+local VENDOR_ICON = "Interface\\Minimap\\Tracking\\Banker"
+
 local function countIcons(buttonsBySlot)
-    local coinCount = 0
+    local iconCount = 0
     for _, itemButton in pairs(buttonsBySlot) do
         if itemButton:HasIcon() then
-            coinCount = coinCount + 1
+            iconCount = iconCount + 1
         end
     end
-    return coinCount
+    return iconCount
 end
 
 check("no slot is marked until a vendor opens", function()
@@ -960,12 +962,12 @@ check("no slot is marked until a vendor opens", function()
     expectEqual(iconCount, 0, "icons without a vendor")
 end)
 
-check("a vendor window puts an icon on the top right of exactly the items that count", function()
+check("a vendor window puts the banker symbol on the top right of exactly the items that count", function()
     local buttonsBySlot, restoreWindow = installStubBagWindow()
     fireEvent("MERCHANT_SHOW")
 
     local scan = InventoryValue.Valuation:ScanBags()
-    local coinCount = countIcons(buttonsBySlot)
+    local iconCount = countIcons(buttonsBySlot)
     local counted = {}
     for _, item in ipairs(scan.items) do
         counted[item.bagId .. ":" .. item.slotIndex] = true
@@ -977,16 +979,16 @@ check("a vendor window puts an icon on the top right of exactly the items that c
         end
     end
     local firstCountedItem = scan.items[1]
-    local coin = buttonsBySlot[firstCountedItem.bagId .. ":" .. firstCountedItem.slotIndex]:GetShownIcon()
+    local mark = buttonsBySlot[firstCountedItem.bagId .. ":" .. firstCountedItem.slotIndex]:GetShownIcon()
     fireEvent("MERCHANT_CLOSED")
     restoreWindow()
 
-    expectEqual(#mismatches, 0, "slots with a wrong coin: " .. table.concat(mismatches, ","))
-    expectEqual(coinCount, #scan.items, "number of coins")
-    expectEqual(coinCount > 0, true, "at least one counted item")
-    expectEqual(coin.texturePath, "Interface\\MoneyFrame\\UI-GoldIcon", "coin picture")
-    expectEqual(coin.points[1][1], "TOPRIGHT", "coin corner")
-    expectEqual(coin.points[1][2], "TOPRIGHT", "coin anchored to the slot corner")
+    expectEqual(#mismatches, 0, "slots with a wrong mark: " .. table.concat(mismatches, ","))
+    expectEqual(iconCount, #scan.items, "number of marks")
+    expectEqual(iconCount > 0, true, "at least one counted item")
+    expectEqual(mark.texturePath, VENDOR_ICON, "vendor mark picture")
+    expectEqual(mark.points[1][1], "TOPRIGHT", "mark corner")
+    expectEqual(mark.points[1][2], "TOPRIGHT", "mark anchored to the slot corner")
 end)
 
 check("the vendor marks can be turned off and on", function()
@@ -1328,7 +1330,6 @@ check("only installed sources are offered, and a missing one is not replaced", f
 end)
 
 local AUCTION_ICON = "Interface\\Minimap\\Tracking\\Auctioneer"
-local COIN_ICON = "Interface\\MoneyFrame\\UI-GoldIcon"
 
 check("at a vendor, items worth twice as much at auction get the auction icon", function()
     local buttonsBySlot, restoreWindow = installStubBagWindow()
@@ -1355,10 +1356,10 @@ check("at a vendor, items worth twice as much at auction get the auction icon", 
     restoreWindow()
 
     expectEqual(seen[1].icon, AUCTION_ICON, "twice the vendor price")
-    expectEqual(seen[2].icon, COIN_ICON, "less than twice")
+    expectEqual(seen[2].icon, VENDOR_ICON, "less than twice")
     expectEqual(seen[3].icon, AUCTION_ICON, "no vendor price")
     expectEqual(seen[3].icon, AUCTION_ICON, "auction symbol without a vendor price")
-    expectEqual(seen[4].icon, COIN_ICON, "no auction price")
+    expectEqual(seen[4].icon, VENDOR_ICON, "no auction price")
 end)
 
 check("both bars and /iv show the auction total when the option is on", function()
