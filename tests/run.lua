@@ -542,6 +542,35 @@ check("the options list leaves out Permanent and Other", function()
     end
 end)
 
+local ORE_LINK = "|cffffffff|Hitem:3000::::::::|h[Unsellable Ore]|h|r"
+defineItem(ORE_LINK, "Unsellable Ore", 0)
+
+-- Like the two addons, with the unit prices given by item link.
+local function installAuctionAddons(tsmPrices, auctionatorPrices)
+    TSM_API = {
+        ToItemString = function(itemLink) return itemLink end,
+        GetCustomPriceValue = function(priceSource, itemString)
+            assert(priceSource == "DBMinBuyout", "unexpected TSM price source")
+            local price = tsmPrices[itemString]
+            if price == nil then
+                return nil, "No value was returned"
+            end
+            return price
+        end,
+    }
+    Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function(callerId, itemLink)
+        assert(callerId == "InventoryValue", "unexpected caller")
+        return auctionatorPrices[itemLink]
+    end } } }
+end
+
+local function removeAuctionAddons()
+    TSM_API = nil
+    Auctionator = nil
+    InventoryValue.settings.useAuctionPrices = false
+    InventoryValue.settings.auctionSource = nil
+end
+
 -- Widgets the options window created, filled in when the window is first built.
 local optionsWidgets = { checkButtons = {}, buttons = {}, editBoxes = {}, fontStrings = {} }
 
@@ -618,20 +647,34 @@ local function countShown(frames)
 end
 
 check("the options window lists categories and saves the choices", function()
+    installAuctionAddons({}, {})
     openOptionsWindow()
     local checkButtons = optionsWidgets.checkButtons
 
-    expectEqual(#checkButtons, 10, "three toggles plus one checkbox per category")
+    expectEqual(#checkButtons, 13, "toggles, two auction sources and one checkbox per category")
+    expectEqual(checkButtons[4].checked, false, "auction prices start unticked")
+    checkButtons[4]:SetChecked(true)
+    checkButtons[4].scripts["OnClick"](checkButtons[4])
+    expectEqual(InventoryValue.settings.useAuctionPrices, true, "ticking turns auction prices on")
+    expectEqual(checkButtons[5].checked, true, "TSM is selected first")
+    checkButtons[6]:SetChecked(true)
+    checkButtons[6].scripts["OnClick"](checkButtons[6])
+    expectEqual(InventoryValue.settings.auctionSource, "auctionator", "chosen source")
+    expectEqual(checkButtons[5].checked, false, "only one source is ticked")
+    checkButtons[4]:SetChecked(false)
+    checkButtons[4].scripts["OnClick"](checkButtons[4])
+    expectEqual(InventoryValue.settings.useAuctionPrices, false, "unticking turns auction prices off")
+    removeAuctionAddons()
     expectEqual(checkButtons[1].checked, true, "vendor highlight starts ticked")
     expectEqual(checkButtons[2].checked, true, "vendor coin starts ticked")
     expectEqual(checkButtons[3].checked, false, "profession tools start unticked")
-    expectEqual(checkButtons[5].checked, false, "potions start unticked")
+    expectEqual(checkButtons[8].checked, false, "potions start unticked")
 
-    checkButtons[5]:SetChecked(true)
-    checkButtons[5].scripts["OnClick"](checkButtons[5])
+    checkButtons[8]:SetChecked(true)
+    checkButtons[8].scripts["OnClick"](checkButtons[8])
     local isCountedAfterTick = InventoryValue.Exclusions:IsSubclassCounted(1)
-    checkButtons[5]:SetChecked(false)
-    checkButtons[5].scripts["OnClick"](checkButtons[5])
+    checkButtons[8]:SetChecked(false)
+    checkButtons[8].scripts["OnClick"](checkButtons[8])
 
     checkButtons[3]:SetChecked(true)
     checkButtons[3].scripts["OnClick"](checkButtons[3])
@@ -1318,35 +1361,6 @@ end)
 -- Auction prices
 -- ---------------------------------------------------------------------------
 
-local ORE_LINK = "|cffffffff|Hitem:3000::::::::|h[Unsellable Ore]|h|r"
-defineItem(ORE_LINK, "Unsellable Ore", 0)
-
--- Like the two addons, with the unit prices given by item link.
-local function installAuctionAddons(tsmPrices, auctionatorPrices)
-    TSM_API = {
-        ToItemString = function(itemLink) return itemLink end,
-        GetCustomPriceValue = function(priceSource, itemString)
-            assert(priceSource == "DBMinBuyout", "unexpected TSM price source")
-            local price = tsmPrices[itemString]
-            if price == nil then
-                return nil, "No value was returned"
-            end
-            return price
-        end,
-    }
-    Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function(callerId, itemLink)
-        assert(callerId == "InventoryValue", "unexpected caller")
-        return auctionatorPrices[itemLink]
-    end } } }
-end
-
-local function removeAuctionAddons()
-    TSM_API = nil
-    Auctionator = nil
-    InventoryValue.settings.useAuctionPrices = false
-    InventoryValue.settings.auctionSource = nil
-end
-
 check("without the option there is no auction total", function()
     installAuctionAddons({ [SWORD_LINK] = 90000 }, {})
     local scan = scanBagWith({ { SWORD_LINK, 1 } })
@@ -1402,6 +1416,71 @@ check("only installed sources are offered, and a missing one is not replaced", f
     expectEqual(#sources, 1, "installed sources")
     expectEqual(sources[1].id, "auctionator", "installed source")
     expectEqual(scan.auctionCopper, nil, "auction total")
+end)
+
+local AUCTION_ICON = "Interface\\Minimap\\Tracking\\Auctioneer"
+local COIN_ICON = "Interface\\MoneyFrame\\UI-GoldIcon"
+
+check("at a vendor, items worth twice as much at auction get the auction icon", function()
+    local buttonsBySlot, restoreWindow = installStubBagWindow()
+    local savedBag = bags[0]
+    createBag(0, 4)
+    putItem(0, 1, SWORD_LINK, 1)
+    putItem(0, 2, SILVER_ITEM_LINK, 1)
+    putItem(0, 3, ORE_LINK, 1)
+    putItem(0, 4, LINEN_CLOTH_LINK, 1)
+    installAuctionAddons(
+        { [SWORD_LINK] = 100000, [SILVER_ITEM_LINK] = 199, [ORE_LINK] = 700 }, {})
+    InventoryValue.AuctionPrices:SetEnabled(true)
+    fireEvent("MERCHANT_SHOW")
+
+    local seen = {}
+    for slotIndex = 1, 4 do
+        local itemButton = buttonsBySlot["0:" .. slotIndex]
+        local icon = itemButton:GetShownCoin()
+        seen[slotIndex] = { icon = icon and icon.texturePath, hasBorder = itemButton:HasBorder() }
+    end
+    fireEvent("MERCHANT_CLOSED")
+    removeAuctionAddons()
+    bags[0] = savedBag
+    restoreWindow()
+
+    expectEqual(seen[1].icon, AUCTION_ICON, "twice the vendor price")
+    expectEqual(seen[2].icon, COIN_ICON, "less than twice")
+    expectEqual(seen[3].icon, AUCTION_ICON, "no vendor price")
+    expectEqual(seen[3].hasBorder, false, "no glow without a vendor price")
+    expectEqual(seen[4].icon, COIN_ICON, "no auction price")
+    expectEqual(seen[1].hasBorder, true, "glow stays with the auction icon")
+end)
+
+check("both bars and /iv show the auction total when the option is on", function()
+    installAuctionAddons({ [SWORD_LINK] = 90000 }, {})
+    InventoryValue.AuctionPrices:SetEnabled(true)
+    InventoryValue.UI:Refresh()
+    local mainScan = InventoryValue.Valuation:ScanBags()
+    local reagentScan = InventoryValue.Valuation:ScanReagentBag()
+    local mainText = createdFontStrings[1].text
+    local reagentBar = findReagentBar()
+    local reagentText = reagentBar.auctionLabel.text
+    local firstLine = #chatLines + 1
+    SlashCmdList["INVENTORYVALUE"]("")
+    local foundAuctionLine = false
+    for index = firstLine, #chatLines do
+        if chatLines[index]:find("auction value (TradeSkillMaster)", 1, true) then
+            foundAuctionLine = true
+        end
+    end
+    removeAuctionAddons()
+    InventoryValue.UI:Refresh()
+
+    local money = InventoryValue.Money
+    expectEqual(mainText, money:FormatWithIcons(mainScan.totalCopper) .. "   |T" .. AUCTION_ICON
+        .. ":12:12:0:0|t " .. money:FormatWithIcons(mainScan.auctionCopper), "main bar")
+    expectEqual(reagentText, "|T" .. AUCTION_ICON .. ":12:12:0:0|t "
+        .. money:FormatWithIcons(reagentScan.auctionCopper), "reagent bar")
+    expectEqual(foundAuctionLine, true, "chat line")
+    expectEqual(createdFontStrings[1].text, money:FormatWithIcons(mainScan.totalCopper), "main bar when off")
+    expectEqual(reagentBar.auctionLabel.text, "", "reagent bar when off")
 end)
 
 check("hide command hides the label", function()

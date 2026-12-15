@@ -48,6 +48,11 @@ local function createBar(bagWindow)
     label:SetJustifyH("LEFT")
     bar.label = label
 
+    local auctionLabel = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    auctionLabel:SetPoint("RIGHT", bar, "RIGHT", -TEXT_INSET, 0)
+    auctionLabel:SetJustifyH("RIGHT")
+    bar.auctionLabel = auctionLabel
+
     bar:SetScript("OnEnter", function(self)
         InventoryValue.UI:ShowTooltip(self, TOOLTIP_TITLE, lastScan)
     end)
@@ -91,6 +96,10 @@ end
 function ReagentBar:Update(scan)
     lastScan = scan
     local labelText = InventoryValue.Money:FormatWithIcons(scan.totalCopper)
+    local auctionText = ""
+    if scan.auctionCopper ~= nil then
+        auctionText = InventoryValue.UI:FormatAuctionTotal(scan.auctionCopper)
+    end
 
     for frameIndex = 1, NUM_CONTAINER_FRAMES do
         local bagWindow = _G["ContainerFrame" .. frameIndex]
@@ -102,6 +111,7 @@ function ReagentBar:Update(scan)
             local bar = bagWindow.InventoryValueReagentBar
             if bar ~= nil then
                 bar.label:SetText(labelText)
+                bar.auctionLabel:SetText(auctionText)
                 if showsReagentBag(bagWindow) and InventoryValue.settings.showLabel then
                     bar:Show()
                 else

@@ -10,6 +10,10 @@ end
 
 Valuation.REAGENT_BAG_ID = Enum.BagIndex.ReagentBag
 
+-- An item is worth listing at the auction house when it can get at least this
+-- many times the vendor price.
+local CLEARLY_MORE_FACTOR = 2
+
 -- Backpack plus the four equipped bag slots. The reagent bag has its own total.
 local INVENTORY_BAG_IDS = { 0, 1, 2, 3, 4 }
 local REAGENT_BAG_IDS = { Valuation.REAGENT_BAG_ID }
@@ -22,16 +26,24 @@ local REAGENT_BAG_IDS = { Valuation.REAGENT_BAG_ID }
 --                        sorted most valuable stack first,
 --   unknownLinks       = item links whose data has not loaded yet,
 --   noVendorValueCount = number of stacks a vendor would not buy,
+--   marks              = { { bagId, slotIndex, hasGlow, icon }, ... }: the slots
+--                        to mark at a vendor, `icon` being "coin" or "auction",
+--   auctionSourceName  = name of the addon the auction prices come from, or nil,
 --   auctionCopper      = what the auction house would give, or nil when auction
 --                        prices are off or the chosen source is not installed,
 --   auctionUnpricedCount = stacks that could be auctioned but have no price,
 --   excludedCount      = number of stacks left out of the total by Exclusions
 --                        (consumables, profession tools, equipment set items, ignored items),
 -- }
+local function addMark(scan, bagId, slotIndex, hasGlow, icon)
+    scan.marks[#scan.marks + 1] = { bagId = bagId, slotIndex = slotIndex, hasGlow = hasGlow, icon = icon }
+end
+
 local function scanBagList(bagIds)
     local scan = {
         totalCopper = 0,
         items = {},
+        marks = {},
         unknownLinks = {},
         noVendorValueCount = 0,
         excludedCount = 0,
@@ -40,6 +52,7 @@ local function scanBagList(bagIds)
     local auctionSource = InventoryValue.AuctionPrices:GetActiveSource()
     if auctionSource ~= nil then
         scan.auctionCopper = 0
+        scan.auctionSourceName = auctionSource.name
     end
 
     for _, bagId in ipairs(bagIds) do
@@ -56,8 +69,22 @@ local function scanBagList(bagIds)
                     local isExcluded = InventoryValue.Exclusions:IsExcluded(bagItem.itemId, classID, subclassID,
                         InventoryValue.Container:IsInEquipmentSet(bagId, slotIndex))
 
+                    local auctionUnitCopper = nil
+                    if auctionSource ~= nil and not isExcluded
+                        and not InventoryValue.Container:IsBound(bagId, slotIndex) then
+                        auctionUnitCopper = auctionSource.getUnitPrice(bagItem.link)
+                        if auctionUnitCopper == nil then
+                            scan.auctionUnpricedCount = scan.auctionUnpricedCount + 1
+                        else
+                            scan.auctionCopper = scan.auctionCopper + auctionUnitCopper * bagItem.count
+                        end
+                    end
+
                     if unitCopper == 0 then
                         scan.noVendorValueCount = scan.noVendorValueCount + 1
+                        if auctionUnitCopper ~= nil then
+                            addMark(scan, bagId, slotIndex, false, "auction")
+                        end
                     elseif isExcluded then
                         scan.excludedCount = scan.excludedCount + 1
                     else
@@ -72,16 +99,9 @@ local function scanBagList(bagIds)
                             unitCopper = unitCopper,
                             stackCopper = stackCopper,
                         }
-                    end
-
-                    if auctionSource ~= nil and not isExcluded
-                        and not InventoryValue.Container:IsBound(bagId, slotIndex) then
-                        local auctionUnitCopper = auctionSource.getUnitPrice(bagItem.link)
-                        if auctionUnitCopper == nil then
-                            scan.auctionUnpricedCount = scan.auctionUnpricedCount + 1
-                        else
-                            scan.auctionCopper = scan.auctionCopper + auctionUnitCopper * bagItem.count
-                        end
+                        local isWorthListing = auctionUnitCopper ~= nil
+                            and auctionUnitCopper >= CLEARLY_MORE_FACTOR * unitCopper
+                        addMark(scan, bagId, slotIndex, true, isWorthListing and "auction" or "coin")
                     end
                 end
             end

@@ -1,18 +1,18 @@
 local _, InventoryValue = ...
 
--- While a vendor window is open, shows which bag items count toward the total,
--- by putting a green glow and a gold coin on their slots. Those are the items
--- the player could sell: the ones in the scans' `items` lists. The glow and the
--- coin each have their own setting.
+-- While a vendor window is open, marks the bag slots the scans ask for: a green
+-- glow and a gold coin on items the vendor total counts, and the auction symbol
+-- on items worth much more at the auction house. The glow and the icon each
+-- have their own setting.
 local VendorGlow = {}
 InventoryValue.VendorGlow = VendorGlow
 
 local isVendorOpen = false
 
--- Draws or clears the marks to match the items, the vendor state and the settings.
-function VendorGlow:Update(countedItems)
+-- Draws or clears the marks to match the scans, the vendor state and the settings.
+function VendorGlow:Update(marks)
     if isVendorOpen then
-        InventoryValue.Highlight:Apply(countedItems,
+        InventoryValue.Highlight:Apply(marks,
             InventoryValue.settings.vendorGlow, InventoryValue.settings.vendorCoin)
     else
         InventoryValue.Highlight:Clear()

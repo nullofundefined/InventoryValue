@@ -38,7 +38,7 @@ end
 
 local function createValueButton(containerFrame, moneyFrame)
     local button = CreateFrame("Button", nil, containerFrame)
-    button:SetWidth(170)
+    button:SetWidth(330)
     button:SetHeight(14)
     -- The money frame spans the whole footer bar, with the coins drawn at its
     -- right end. Sit inside the bar's empty left side, above the bar itself.
@@ -63,6 +63,27 @@ local function createValueButton(containerFrame, moneyFrame)
     return button
 end
 
+-- The auction total with the auction symbol in front of it.
+function UI:FormatAuctionTotal(copper)
+    return "|T" .. InventoryValue.Highlight.ICON_TEXTURES.auction .. ":12:12:0:0|t "
+        .. InventoryValue.Money:FormatWithIcons(copper)
+end
+
+local function addAuctionLines(scan)
+    if not InventoryValue.AuctionPrices:IsEnabled() then
+        return
+    end
+    if scan.auctionCopper == nil then
+        GameTooltip:AddLine("No auction prices: the chosen addon is not installed", 1, 0.4, 0.4)
+        return
+    end
+    GameTooltip:AddLine(string.format("Auction house (%s)", scan.auctionSourceName))
+    GameTooltip:AddLine(InventoryValue.Money:FormatShort(scan.auctionCopper), 1, 1, 1)
+    if scan.auctionUnpricedCount > 0 then
+        GameTooltip:AddLine(string.format("%d stacks with no auction price", scan.auctionUnpricedCount), 0.8, 0.8, 0.8)
+    end
+end
+
 -- `scan` is the result for the bags the hovered bar stands for.
 function UI:ShowTooltip(ownerFrame, title, scan)
     if scan == nil then
@@ -82,6 +103,7 @@ function UI:ShowTooltip(ownerFrame, title, scan)
     if scan.excludedCount > 0 then
         GameTooltip:AddLine(string.format("%d stacks left out of the total", scan.excludedCount), 0.8, 0.8, 0.8)
     end
+    addAuctionLines(scan)
     GameTooltip:AddLine("Click to choose what counts", 0.5, 0.8, 1)
     GameTooltip:Show()
 end
@@ -106,6 +128,9 @@ function UI:Refresh()
     local scan = InventoryValue.Valuation:ScanBags()
     self.lastScan = scan
     local labelText = InventoryValue.Money:FormatWithIcons(scan.totalCopper)
+    if scan.auctionCopper ~= nil then
+        labelText = labelText .. "   " .. self:FormatAuctionTotal(scan.auctionCopper)
+    end
     for _, button in pairs(valueButtons) do
         button.label:SetText(labelText)
     end
@@ -113,13 +138,13 @@ function UI:Refresh()
     local reagentScan = InventoryValue.Valuation:ScanReagentBag()
     InventoryValue.ReagentBar:Update(reagentScan)
 
-    local countedItems = {}
+    local marks = {}
     for _, bagScan in ipairs({ scan, reagentScan }) do
-        for _, item in ipairs(bagScan.items) do
-            countedItems[#countedItems + 1] = item
+        for _, mark in ipairs(bagScan.marks) do
+            marks[#marks + 1] = mark
         end
     end
-    InventoryValue.VendorGlow:Update(countedItems)
+    InventoryValue.VendorGlow:Update(marks)
 end
 
 function UI:Initialize()

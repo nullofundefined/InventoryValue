@@ -9,6 +9,10 @@ local function printSummary()
     printLine("bag vendor value: " .. InventoryValue.Money:FormatShort(scan.totalCopper))
     printLine(string.format("%d sellable stacks, %d stacks without vendor value.",
         #scan.items, scan.noVendorValueCount))
+    if scan.auctionCopper ~= nil then
+        printLine(string.format("auction value (%s): %s",
+            scan.auctionSourceName, InventoryValue.Money:FormatShort(scan.auctionCopper)))
+    end
     if #scan.unknownLinks > 0 then
         printLine(string.format("%d items have not loaded yet; the total updates when they do.",
             #scan.unknownLinks))
