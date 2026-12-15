@@ -3,10 +3,18 @@ local _, InventoryValue = ...
 local Valuation = {}
 InventoryValue.Valuation = Valuation
 
--- Backpack plus the four equipped bag slots.
-local INVENTORY_BAG_IDS = { 0, 1, 2, 3, 4 }
+if type(Enum) ~= "table" or type(Enum.BagIndex) ~= "table"
+    or type(Enum.BagIndex.ReagentBag) ~= "number" then
+    error("InventoryValue: this client does not define Enum.BagIndex.ReagentBag")
+end
 
--- Reads every item in the player's bags and adds up what a vendor would pay.
+Valuation.REAGENT_BAG_ID = Enum.BagIndex.ReagentBag
+
+-- Backpack plus the four equipped bag slots. The reagent bag has its own total.
+local INVENTORY_BAG_IDS = { 0, 1, 2, 3, 4 }
+local REAGENT_BAG_IDS = { Valuation.REAGENT_BAG_ID }
+
+-- Reads every item in the given bags and adds up what a vendor would pay.
 -- Each entry in `items` also carries its `bagId` and `slotIndex`.
 -- Returns {
 --   totalCopper        = number,
@@ -17,7 +25,7 @@ local INVENTORY_BAG_IDS = { 0, 1, 2, 3, 4 }
 --   excludedCount      = number of stacks left out of the total by Exclusions
 --                        (consumables, profession tools, equipment set items, ignored items),
 -- }
-function Valuation:ScanBags()
+local function scanBagList(bagIds)
     local scan = {
         totalCopper = 0,
         items = {},
@@ -26,7 +34,7 @@ function Valuation:ScanBags()
         excludedCount = 0,
     }
 
-    for _, bagId in ipairs(INVENTORY_BAG_IDS) do
+    for _, bagId in ipairs(bagIds) do
         local slotCount = InventoryValue.Container:GetNumSlots(bagId)
         for slotIndex = 1, slotCount do
             local bagItem = InventoryValue.Container:GetItem(bagId, slotIndex)
@@ -66,4 +74,13 @@ function Valuation:ScanBags()
     end)
 
     return scan
+end
+
+-- The backpack and the four equipped bags.
+function Valuation:ScanBags()
+    return scanBagList(INVENTORY_BAG_IDS)
+end
+
+function Valuation:ScanReagentBag()
+    return scanBagList(REAGENT_BAG_IDS)
 end

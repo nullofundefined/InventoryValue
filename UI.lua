@@ -51,7 +51,7 @@ local function createValueButton(containerFrame, moneyFrame)
     button.label = label
 
     button:SetScript("OnEnter", function(self)
-        UI:ShowTooltip(self)
+        UI:ShowTooltip(self, "Bag vendor value", UI.lastScan)
     end)
     button:SetScript("OnClick", function()
         InventoryValue.Options:Open()
@@ -63,14 +63,14 @@ local function createValueButton(containerFrame, moneyFrame)
     return button
 end
 
-function UI:ShowTooltip(ownerFrame)
-    local scan = self.lastScan
+-- `scan` is the result for the bags the hovered bar stands for.
+function UI:ShowTooltip(ownerFrame, title, scan)
     if scan == nil then
         return
     end
 
     GameTooltip:SetOwner(ownerFrame, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("Bag vendor value")
+    GameTooltip:AddLine(title)
     GameTooltip:AddLine(InventoryValue.Money:FormatShort(scan.totalCopper), 1, 1, 1)
     GameTooltip:AddLine(string.format("%d sellable stacks", #scan.items), 0.8, 0.8, 0.8)
     if scan.noVendorValueCount > 0 then
@@ -94,6 +94,8 @@ function UI:SetLabelVisible(isVisible)
             button:Hide()
         end
     end
+    -- The reagent bar reads the same setting when it is redrawn.
+    self:Refresh()
 end
 
 function UI:Refresh()
@@ -108,7 +110,16 @@ function UI:Refresh()
         button.label:SetText(labelText)
     end
 
-    InventoryValue.VendorGlow:Update(scan)
+    local reagentScan = InventoryValue.Valuation:ScanReagentBag()
+    InventoryValue.ReagentBar:Update(reagentScan)
+
+    local countedItems = {}
+    for _, bagScan in ipairs({ scan, reagentScan }) do
+        for _, item in ipairs(bagScan.items) do
+            countedItems[#countedItems + 1] = item
+        end
+    end
+    InventoryValue.VendorGlow:Update(countedItems)
 end
 
 function UI:Initialize()
@@ -136,7 +147,6 @@ function UI:Initialize()
         UI:RequestRefresh()
     end)
     self:SetLabelVisible(InventoryValue.settings.showLabel)
-    self:Refresh()
 end
 
 InventoryValue:RegisterEvent("PLAYER_LOGIN", function()

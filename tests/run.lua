@@ -45,6 +45,15 @@ local function createStubFrame(frameName)
     end
     function stubFrame:SetPoint() end
     function stubFrame:HookScript() end
+    function stubFrame:GetID() return 0 end
+    function stubFrame:CreateTexture()
+        local texture = {}
+        function texture:SetAtlas(atlasName) self.atlasName = atlasName end
+        function texture:SetPoint() end
+        self.textures = self.textures or {}
+        self.textures[#self.textures + 1] = texture
+        return texture
+    end
     -- Plain stub windows are closed; tests that need an open bag window replace it.
     function stubFrame:IsShown() return false end
     function stubFrame:GetFrameLevel()
@@ -64,8 +73,10 @@ local function createStubFrame(frameName)
     return stubFrame
 end
 
-function CreateFrame()
-    return createStubFrame(nil)
+function CreateFrame(_, _, parentFrame)
+    local childFrame = createStubFrame(nil)
+    childFrame.parentFrame = parentFrame
+    return childFrame
 end
 
 local itemDatabase = {}
@@ -179,7 +190,7 @@ function ChatEdit_InsertLink()
     return false
 end
 
-Enum = { ItemClass = { Consumable = 0 } }
+Enum = { ItemClass = { Consumable = 0 }, BagIndex = { ReagentBag = 5 } }
 
 local consumableSubclassNames = {
     [0] = "Explosives", [1] = "Potions", [2] = "Elixirs", [3] = "Flasks", [4] = "Scrolls",
@@ -1121,6 +1132,81 @@ check("slash command prints the bag total", function()
     expectEqual(foundTotal, true, "total line printed")
 end)
 
+-- ---------------------------------------------------------------------------
+-- Reagent bag
+-- ---------------------------------------------------------------------------
+
+createBag(5, 4)
+putItem(5, 1, SWORD_LINK, 1)
+putItem(5, 2, POTION_LINK, 2)
+
+local reagentButtons = { createStubItemButton(5, 1), createStubItemButton(5, 2) }
+local reagentWindowBagId = 5
+
+local reagentWindow = createStubFrame("ContainerFrame6")
+function reagentWindow:GetID() return reagentWindowBagId end
+function reagentWindow:IsShown() return true end
+function reagentWindow:EnumerateValidItems()
+    local position = 0
+    return function()
+        position = position + 1
+        return position <= #reagentButtons and position or nil, reagentButtons[position]
+    end
+end
+
+local function findReagentBar()
+    for _, frame in ipairs(createdFrames) do
+        if frame.parentFrame == reagentWindow then
+            return frame
+        end
+    end
+    return nil
+end
+
+check("reagent bag items have their own total, with the same exclusions", function()
+    local mainScan = InventoryValue.Valuation:ScanBags()
+    local reagentScan = InventoryValue.Valuation:ScanReagentBag()
+    for _, item in ipairs(mainScan.items) do
+        expectEqual(item.bagId ~= 5, true, "reagent item in the main total")
+    end
+    expectEqual(reagentScan.totalCopper, 50000, "reagent total")
+    expectEqual(reagentScan.excludedCount, 1, "excluded reagent stacks")
+end)
+
+check("the reagent bag window gets a bar with its own value", function()
+    ContainerFrame6 = reagentWindow
+    fireEvent("BAG_UPDATE", 5)
+    flushTimers()
+
+    local bar = findReagentBar()
+    expectEqual(bar ~= nil, true, "bar created")
+    expectEqual(bar.hidden, false, "bar shown")
+    expectEqual(bar.label.text, InventoryValue.Money:FormatWithIcons(50000), "bar text")
+    expectEqual(bar.textures[1].atlasName, "common-coinbox-left", "left art")
+end)
+
+check("the bar is hidden when its window shows another bag", function()
+    reagentWindowBagId = 2
+    InventoryValue.UI:Refresh()
+    local isHidden = findReagentBar().hidden
+    reagentWindowBagId = 5
+    InventoryValue.UI:Refresh()
+
+    expectEqual(isHidden, true, "hidden for another bag")
+    expectEqual(findReagentBar().hidden, false, "shown again")
+end)
+
+check("a vendor window marks the counted items in the reagent bag", function()
+    fireEvent("MERCHANT_SHOW")
+    local countedHasCoin, countedHasBorder = reagentButtons[1]:HasCoin(), reagentButtons[1]:HasBorder()
+    local excludedHasCoin = reagentButtons[2]:HasCoin()
+    fireEvent("MERCHANT_CLOSED")
+
+    expectEqual(countedHasCoin, true, "coin on the counted item")
+    expectEqual(countedHasBorder, true, "glow on the counted item")
+    expectEqual(excludedHasCoin, false, "coin on the potion")
+end)
+
 check("hide command hides the label", function()
     SlashCmdList["INVENTORYVALUE"]("hide")
     expectEqual(InventoryValue.settings.showLabel, false, "setting")
@@ -1132,7 +1218,7 @@ check("hide command hides the label", function()
             checkedButtons = checkedButtons + 1
         end
     end
-    expectEqual(checkedButtons, 2, "checked buttons")
+    expectEqual(checkedButtons, 3, "checked buttons")
 end)
 
 -- ---------------------------------------------------------------------------

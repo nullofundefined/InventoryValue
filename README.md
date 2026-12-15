@@ -36,6 +36,9 @@ Enable **Inventory Value** on the addon list, then reload the UI.
   `/iv options` to count them. The list is by item ID, so other tools need
   their ID added in `Exclusions.lua`.
 - Items in an equipment set are always left out. They get no glow and no coin.
+- The reagent bag has its own total, in a bar just under its window. It follows
+  the same rules, and its items get the same vendor marks. It is not part of the
+  total in your main bags.
 - The Cozy Sleeping Bag and the Carrot on a Stick are always left out.
 - To ignore any other item, open `/iv options` and use the "Ignored items"
   section: drop an item on the box, or shift-click an item (or type its item
