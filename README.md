@@ -21,9 +21,9 @@ Enable **Inventory Value** on the addon list, then reload the UI.
 - Open your bags: the total vendor value appears inside the footer bar at the
   bottom of the bag window, opposite your money.
 - While a vendor window is open, every bag item that counts toward the total
-  gets a small banker symbol on its top right corner. Consumables you left out,
-  and items with no vendor price, get none. The symbols go away when you close
-  the vendor. `/iv options` turns them on or off.
+  gets a small banker symbol on its top right corner and a soft cyan glow
+  inside its slot. Consumables you left out, and items with no vendor price,
+  get none. The marks go away when you close the vendor. `/iv options` turns them on or off.
 - Hover the total for a short summary (sellable stacks, items without vendor
   value, consumables left out, items still loading).
 - Consumables (potions, elixirs, flasks, food, scrolls, ...) are left out of the

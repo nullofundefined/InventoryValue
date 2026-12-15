@@ -20,8 +20,21 @@ local BACKING_PADDING = 1
 local BACKING_SIZE = ICON_SIZE + 2 * BACKING_PADDING
 local BACKING_ALPHA = 0.75
 local SLOT_INSET = 1
+local GLOW_DRAW_SUBLEVEL = 5
 local BACKING_DRAW_SUBLEVEL = 6
 local ICON_DRAW_SUBLEVEL = 7
+
+-- A soft glow inside the slot edge, in a color no item quality uses. It is a
+-- stack of thin rings, and each ring further in is fainter than the one before,
+-- so the light seems to fade toward the middle of the slot. `innerOffset` and
+-- `outerOffset` are pixels from the slot edge.
+local GLOW_RED, GLOW_GREEN, GLOW_BLUE = 0.2, 0.9, 1
+local GLOW_RINGS = {
+    { innerOffset = 0, outerOffset = 2, alpha = 0.9 },
+    { innerOffset = 2, outerOffset = 4, alpha = 0.5 },
+    { innerOffset = 4, outerOffset = 6, alpha = 0.25 },
+    { innerOffset = 6, outerOffset = 8, alpha = 0.1 },
+}
 
 local markedButtons = {}
 local initialized = false
@@ -43,7 +56,35 @@ local function getBagFrames()
     return bagFrames
 end
 
--- The icon and the dark square under it, made once for each slot button.
+-- The four strips of one ring. The top and bottom strips run the full width
+-- of the ring; the side strips fit between them, so no strip overlaps another.
+local function createGlowRing(itemButton, ring)
+    local inner, outer = ring.innerOffset, ring.outerOffset
+    local thickness = outer - inner
+    local strips = {}
+    for stripIndex = 1, 4 do
+        local strip = itemButton:CreateTexture(nil, "OVERLAY", nil, GLOW_DRAW_SUBLEVEL)
+        strip:SetColorTexture(GLOW_RED, GLOW_GREEN, GLOW_BLUE, ring.alpha)
+        strips[stripIndex] = strip
+    end
+    local top, bottom, left, right = strips[1], strips[2], strips[3], strips[4]
+
+    top:SetPoint("TOPLEFT", itemButton, "TOPLEFT", inner, -inner)
+    top:SetPoint("TOPRIGHT", itemButton, "TOPRIGHT", -inner, -inner)
+    top:SetHeight(thickness)
+    bottom:SetPoint("BOTTOMLEFT", itemButton, "BOTTOMLEFT", inner, inner)
+    bottom:SetPoint("BOTTOMRIGHT", itemButton, "BOTTOMRIGHT", -inner, inner)
+    bottom:SetHeight(thickness)
+    left:SetPoint("TOPLEFT", itemButton, "TOPLEFT", inner, -outer)
+    left:SetPoint("BOTTOMLEFT", itemButton, "BOTTOMLEFT", inner, outer)
+    left:SetWidth(thickness)
+    right:SetPoint("TOPRIGHT", itemButton, "TOPRIGHT", -inner, -outer)
+    right:SetPoint("BOTTOMRIGHT", itemButton, "BOTTOMRIGHT", -inner, outer)
+    right:SetWidth(thickness)
+    return strips
+end
+
+-- The icon, the dark square under it and the glow, made once for each slot button.
 local function getOrCreateMarkPictures(itemButton)
     local pictures = itemButton.InventoryValueMark
     if pictures ~= nil then
@@ -59,7 +100,14 @@ local function getOrCreateMarkPictures(itemButton)
     icon:SetSize(ICON_SIZE, ICON_SIZE)
     icon:SetPoint("CENTER", backing, "CENTER", 0, 0)
 
-    pictures = { backing = backing, icon = icon }
+    local glowStrips = {}
+    for _, ring in ipairs(GLOW_RINGS) do
+        for _, strip in ipairs(createGlowRing(itemButton, ring)) do
+            glowStrips[#glowStrips + 1] = strip
+        end
+    end
+
+    pictures = { backing = backing, icon = icon, glowStrips = glowStrips }
     itemButton.InventoryValueMark = pictures
     return pictures
 end
@@ -69,12 +117,19 @@ local function showMark(itemButton, mark)
     pictures.icon:SetTexture(Highlight.ICON_TEXTURES[mark.icon])
     pictures.backing:Show()
     pictures.icon:Show()
+    for _, strip in ipairs(pictures.glowStrips) do
+        strip:Show()
+    end
 end
 
 function Highlight:Clear()
     for _, itemButton in ipairs(markedButtons) do
-        itemButton.InventoryValueMark.backing:Hide()
-        itemButton.InventoryValueMark.icon:Hide()
+        local pictures = itemButton.InventoryValueMark
+        pictures.backing:Hide()
+        pictures.icon:Hide()
+        for _, strip in ipairs(pictures.glowStrips) do
+            strip:Hide()
+        end
     end
     markedButtons = {}
 end
