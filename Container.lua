@@ -20,6 +20,11 @@ function Container:GetNumSlots(bagId)
     return containerApi.GetContainerNumSlots(bagId) or 0
 end
 
+-- True when the item in this occupied slot is soulbound, so it cannot be auctioned.
+function Container:IsBound(bagId, slotIndex)
+    return containerApi.GetContainerItemInfo(bagId, slotIndex).isBound
+end
+
 -- True when the item in this slot belongs to one of the player's equipment sets.
 function Container:IsInEquipmentSet(bagId, slotIndex)
     local isInSet = containerApi.GetContainerItemEquipmentSetInfo(bagId, slotIndex)

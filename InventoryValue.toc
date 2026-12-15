@@ -4,6 +4,7 @@
 ## Author: zer0
 ## Version: 0.1.0
 ## SavedVariables: InventoryValueDB
+## OptionalDeps: Auctionator, TradeSkillMaster
 
 # Interface 16001 is confirmed on WoW Forever (/dump select(4, GetBuildInfo())).
 
@@ -12,6 +13,7 @@ Scheduler.lua
 Container.lua
 Money.lua
 Exclusions.lua
+AuctionPrices.lua
 Valuation.lua
 Highlight.lua
 VendorGlow.lua

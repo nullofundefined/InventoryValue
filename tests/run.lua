@@ -118,9 +118,9 @@ local function createBag(bagId, slotCount)
     bags[bagId] = { slotCount = slotCount, slots = {} }
 end
 
-local function putItem(bagId, slotIndex, itemLink, count)
+local function putItem(bagId, slotIndex, itemLink, count, isBound)
     local bag = assert(bags[bagId], "bag " .. bagId .. " does not exist")
-    bag.slots[slotIndex] = { link = itemLink, count = count }
+    bag.slots[slotIndex] = { link = itemLink, count = count, isBound = isBound == true }
 end
 
 local function getBagSlot(bagId, slotIndex)
@@ -157,7 +157,7 @@ C_Container = {
         if slot == nil then
             return nil
         end
-        return { hyperlink = slot.link, stackCount = slot.count }
+        return { hyperlink = slot.link, stackCount = slot.count, isBound = slot.isBound }
     end,
 }
 
@@ -387,7 +387,7 @@ local function scanBagWith(items)
     end
     createBag(0, #items)
     for slotIndex, stack in ipairs(items) do
-        putItem(0, slotIndex, stack[1], stack[2])
+        putItem(0, slotIndex, stack[1], stack[2], stack[3])
     end
     local scan = InventoryValue.Valuation:ScanBags()
     bags[0] = nil
@@ -1312,6 +1312,96 @@ check("a window that shows another bag or has its label hidden keeps the client 
     InventoryValue.settings.showLabel = true
     InventoryValue.UI:Refresh()
     expectLayout(160, 29, 71, "label shown")
+end)
+
+-- ---------------------------------------------------------------------------
+-- Auction prices
+-- ---------------------------------------------------------------------------
+
+local ORE_LINK = "|cffffffff|Hitem:3000::::::::|h[Unsellable Ore]|h|r"
+defineItem(ORE_LINK, "Unsellable Ore", 0)
+
+-- Like the two addons, with the unit prices given by item link.
+local function installAuctionAddons(tsmPrices, auctionatorPrices)
+    TSM_API = {
+        ToItemString = function(itemLink) return itemLink end,
+        GetCustomPriceValue = function(priceSource, itemString)
+            assert(priceSource == "DBMinBuyout", "unexpected TSM price source")
+            local price = tsmPrices[itemString]
+            if price == nil then
+                return nil, "No value was returned"
+            end
+            return price
+        end,
+    }
+    Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function(callerId, itemLink)
+        assert(callerId == "InventoryValue", "unexpected caller")
+        return auctionatorPrices[itemLink]
+    end } } }
+end
+
+local function removeAuctionAddons()
+    TSM_API = nil
+    Auctionator = nil
+    InventoryValue.settings.useAuctionPrices = false
+    InventoryValue.settings.auctionSource = nil
+end
+
+check("without the option there is no auction total", function()
+    installAuctionAddons({ [SWORD_LINK] = 90000 }, {})
+    local scan = scanBagWith({ { SWORD_LINK, 1 } })
+    removeAuctionAddons()
+    expectEqual(scan.auctionCopper, nil, "auction total")
+end)
+
+check("the auction total counts what can be auctioned and respects the exclusions", function()
+    installAuctionAddons(
+        { [SWORD_LINK] = 90000, [ORE_LINK] = 700, [POTION_LINK] = 500 }, {})
+    InventoryValue.AuctionPrices:SetEnabled(true)
+    InventoryValue.Exclusions:AddIgnoredItem(2589)
+    slotsInEquipmentSet["0:5"] = true
+    local scan = scanBagWith({
+        { SWORD_LINK, 1 },
+        { ORE_LINK, 3 },
+        { POTION_LINK, 2 },
+        { SWORD_LINK, 1, true },
+        { SWORD_LINK, 1 },
+        { LINEN_CLOTH_LINK, 1 },
+        { SILVER_ITEM_LINK, 1 },
+    })
+    slotsInEquipmentSet["0:5"] = nil
+    InventoryValue.Exclusions:RemoveIgnoredItem(2589)
+    removeAuctionAddons()
+
+    expectEqual(scan.auctionCopper, 90000 + 3 * 700, "auction total")
+    expectEqual(scan.auctionUnpricedCount, 1, "stacks without a price")
+    expectEqual(scan.totalCopper, 50000 + 50000 + 100, "vendor total is unchanged")
+end)
+
+check("TSM is selected first, and the player can choose Auctionator", function()
+    installAuctionAddons({ [SWORD_LINK] = 90000 }, { [SWORD_LINK] = 80000 })
+    InventoryValue.AuctionPrices:SetEnabled(true)
+    local tsmScan = scanBagWith({ { SWORD_LINK, 1 } })
+    InventoryValue.AuctionPrices:SelectSource("auctionator")
+    local auctionatorScan = scanBagWith({ { SWORD_LINK, 1 } })
+    removeAuctionAddons()
+
+    expectEqual(tsmScan.auctionCopper, 90000, "TSM total")
+    expectEqual(auctionatorScan.auctionCopper, 80000, "Auctionator total")
+end)
+
+check("only installed sources are offered, and a missing one is not replaced", function()
+    installAuctionAddons({}, { [SWORD_LINK] = 80000 })
+    TSM_API = nil
+    local sources = InventoryValue.AuctionPrices:GetInstalledSources()
+    InventoryValue.settings.useAuctionPrices = true
+    InventoryValue.settings.auctionSource = "tsm"
+    local scan = scanBagWith({ { SWORD_LINK, 1 } })
+    removeAuctionAddons()
+
+    expectEqual(#sources, 1, "installed sources")
+    expectEqual(sources[1].id, "auctionator", "installed source")
+    expectEqual(scan.auctionCopper, nil, "auction total")
 end)
 
 check("hide command hides the label", function()

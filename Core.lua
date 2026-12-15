@@ -36,6 +36,7 @@ local DEFAULT_SETTINGS = {
     vendorGlow = true,
     vendorCoin = true,
     countProfessionTools = false,
+    useAuctionPrices = false,
 }
 
 InventoryValue.settings = nil

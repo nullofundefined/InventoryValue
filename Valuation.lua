@@ -22,6 +22,9 @@ local REAGENT_BAG_IDS = { Valuation.REAGENT_BAG_ID }
 --                        sorted most valuable stack first,
 --   unknownLinks       = item links whose data has not loaded yet,
 --   noVendorValueCount = number of stacks a vendor would not buy,
+--   auctionCopper      = what the auction house would give, or nil when auction
+--                        prices are off or the chosen source is not installed,
+--   auctionUnpricedCount = stacks that could be auctioned but have no price,
 --   excludedCount      = number of stacks left out of the total by Exclusions
 --                        (consumables, profession tools, equipment set items, ignored items),
 -- }
@@ -32,7 +35,12 @@ local function scanBagList(bagIds)
         unknownLinks = {},
         noVendorValueCount = 0,
         excludedCount = 0,
+        auctionUnpricedCount = 0,
     }
+    local auctionSource = InventoryValue.AuctionPrices:GetActiveSource()
+    if auctionSource ~= nil then
+        scan.auctionCopper = 0
+    end
 
     for _, bagId in ipairs(bagIds) do
         local slotCount = InventoryValue.Container:GetNumSlots(bagId)
@@ -45,11 +53,14 @@ local function scanBagList(bagIds)
                 else
                     -- Items a vendor will not buy have a price of zero.
                     local unitCopper = sellPrice or 0
-                    local isInEquipmentSet = InventoryValue.Container:IsInEquipmentSet(bagId, slotIndex)
-                    if unitCopper > 0 and InventoryValue.Exclusions:IsExcluded(
-                        bagItem.itemId, classID, subclassID, isInEquipmentSet) then
+                    local isExcluded = InventoryValue.Exclusions:IsExcluded(bagItem.itemId, classID, subclassID,
+                        InventoryValue.Container:IsInEquipmentSet(bagId, slotIndex))
+
+                    if unitCopper == 0 then
+                        scan.noVendorValueCount = scan.noVendorValueCount + 1
+                    elseif isExcluded then
                         scan.excludedCount = scan.excludedCount + 1
-                    elseif unitCopper > 0 then
+                    else
                         local stackCopper = unitCopper * bagItem.count
                         scan.totalCopper = scan.totalCopper + stackCopper
                         scan.items[#scan.items + 1] = {
@@ -61,8 +72,16 @@ local function scanBagList(bagIds)
                             unitCopper = unitCopper,
                             stackCopper = stackCopper,
                         }
-                    else
-                        scan.noVendorValueCount = scan.noVendorValueCount + 1
+                    end
+
+                    if auctionSource ~= nil and not isExcluded
+                        and not InventoryValue.Container:IsBound(bagId, slotIndex) then
+                        local auctionUnitCopper = auctionSource.getUnitPrice(bagItem.link)
+                        if auctionUnitCopper == nil then
+                            scan.auctionUnpricedCount = scan.auctionUnpricedCount + 1
+                        else
+                            scan.auctionCopper = scan.auctionCopper + auctionUnitCopper * bagItem.count
+                        end
                     end
                 end
             end
