@@ -887,10 +887,13 @@ local function createStubItemButton(bagId, slotIndex)
     local itemButton = { textures = {} }
     function itemButton:GetBagID() return bagId end
     function itemButton:GetID() return slotIndex end
-    function itemButton:CreateTexture()
-        local texture = { shown = false, points = {} }
+    function itemButton:CreateTexture(_, _, _, subLevel)
+        local texture = { shown = false, points = {}, subLevel = subLevel }
         function texture:SetTexture(texturePath) self.texturePath = texturePath end
-        function texture:SetSize() end
+        function texture:SetColorTexture(red, green, blue, alpha)
+            self.red, self.green, self.blue, self.alpha = red, green, blue, alpha
+        end
+        function texture:SetSize(width, height) self.width, self.height = width, height end
         function texture:SetPoint(point, relativeTo, relativePoint, offsetX, offsetY)
             self.points[#self.points + 1] = { point, relativePoint, offsetX, offsetY }
         end
@@ -903,6 +906,15 @@ local function createStubItemButton(bagId, slotIndex)
     function itemButton:GetShownIcon()
         for _, texture in ipairs(self.textures) do
             if texture.texturePath ~= nil and texture.shown then
+                return texture
+            end
+        end
+        return nil
+    end
+    -- The dark square under the icon: a color, not a picture.
+    function itemButton:GetShownBacking()
+        for _, texture in ipairs(self.textures) do
+            if texture.red ~= nil and texture.shown then
                 return texture
             end
         end
@@ -979,7 +991,9 @@ check("a vendor window puts the banker symbol on the top right of exactly the it
         end
     end
     local firstCountedItem = scan.items[1]
-    local mark = buttonsBySlot[firstCountedItem.bagId .. ":" .. firstCountedItem.slotIndex]:GetShownIcon()
+    local markedButton = buttonsBySlot[firstCountedItem.bagId .. ":" .. firstCountedItem.slotIndex]
+    local mark = markedButton:GetShownIcon()
+    local backing = markedButton:GetShownBacking()
     fireEvent("MERCHANT_CLOSED")
     restoreWindow()
 
@@ -987,8 +1001,42 @@ check("a vendor window puts the banker symbol on the top right of exactly the it
     expectEqual(iconCount, #scan.items, "number of marks")
     expectEqual(iconCount > 0, true, "at least one counted item")
     expectEqual(mark.texturePath, VENDOR_ICON, "vendor mark picture")
-    expectEqual(mark.points[1][1], "TOPRIGHT", "mark corner")
-    expectEqual(mark.points[1][2], "TOPRIGHT", "mark anchored to the slot corner")
+    expectEqual(backing.points[1][1], "TOPRIGHT", "mark corner")
+    expectEqual(backing.points[1][2], "TOPRIGHT", "mark anchored to the slot corner")
+    expectEqual(mark.points[1][1], "CENTER", "icon in the middle of its square")
+end)
+
+check("each mark has a dark square under a larger icon, and both go away together", function()
+    local buttonsBySlot, restoreWindow = installStubBagWindow()
+    fireEvent("MERCHANT_SHOW")
+    local scan = InventoryValue.Valuation:ScanBags()
+    local markedButton = buttonsBySlot[scan.items[1].bagId .. ":" .. scan.items[1].slotIndex]
+    local icon, backing = markedButton:GetShownIcon(), markedButton:GetShownBacking()
+    local unmarkedBackings = 0
+    local counted = {}
+    for _, item in ipairs(scan.items) do
+        counted[item.bagId .. ":" .. item.slotIndex] = true
+    end
+    for slotKey, itemButton in pairs(buttonsBySlot) do
+        if not counted[slotKey] and itemButton:GetShownBacking() ~= nil then
+            unmarkedBackings = unmarkedBackings + 1
+        end
+    end
+    fireEvent("MERCHANT_CLOSED")
+    local backingAfterClose = markedButton:GetShownBacking()
+    local iconAfterClose = markedButton:GetShownIcon()
+    restoreWindow()
+
+    expectEqual(backing ~= nil, true, "backing square")
+    expectEqual(backing.red == 0 and backing.green == 0 and backing.blue == 0, true, "backing is black")
+    expectEqual(backing.alpha, 0.75, "backing opacity")
+    expectEqual(backing.width, 20, "backing width")
+    expectEqual(icon.width, 18, "icon width")
+    expectEqual(icon.height, 18, "icon height")
+    expectEqual(backing.subLevel < icon.subLevel, true, "backing is drawn under the icon")
+    expectEqual(unmarkedBackings, 0, "squares on slots without a mark")
+    expectEqual(backingAfterClose, nil, "backing after the vendor closes")
+    expectEqual(iconAfterClose, nil, "icon after the vendor closes")
 end)
 
 check("the vendor marks can be turned off and on", function()

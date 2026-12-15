@@ -14,8 +14,13 @@ Highlight.ICON_TEXTURES = {
     vendor = "Interface\\Minimap\\Tracking\\Banker",
     auction = "Interface\\Minimap\\Tracking\\Auctioneer",
 }
-local ICON_SIZE = 14
-local ICON_INSET = 2
+local ICON_SIZE = 18
+-- A dark square under the icon keeps it readable on any item picture.
+local BACKING_PADDING = 1
+local BACKING_SIZE = ICON_SIZE + 2 * BACKING_PADDING
+local BACKING_ALPHA = 0.75
+local SLOT_INSET = 1
+local BACKING_DRAW_SUBLEVEL = 6
 local ICON_DRAW_SUBLEVEL = 7
 
 local markedButtons = {}
@@ -38,28 +43,38 @@ local function getBagFrames()
     return bagFrames
 end
 
-local function getOrCreateIcon(itemButton)
-    local icon = itemButton.InventoryValueIcon
-    if icon ~= nil then
-        return icon
+-- The icon and the dark square under it, made once for each slot button.
+local function getOrCreateMarkPictures(itemButton)
+    local pictures = itemButton.InventoryValueMark
+    if pictures ~= nil then
+        return pictures
     end
 
-    icon = itemButton:CreateTexture(nil, "OVERLAY", nil, ICON_DRAW_SUBLEVEL)
+    local backing = itemButton:CreateTexture(nil, "OVERLAY", nil, BACKING_DRAW_SUBLEVEL)
+    backing:SetColorTexture(0, 0, 0, BACKING_ALPHA)
+    backing:SetSize(BACKING_SIZE, BACKING_SIZE)
+    backing:SetPoint("TOPRIGHT", itemButton, "TOPRIGHT", -SLOT_INSET, -SLOT_INSET)
+
+    local icon = itemButton:CreateTexture(nil, "OVERLAY", nil, ICON_DRAW_SUBLEVEL)
     icon:SetSize(ICON_SIZE, ICON_SIZE)
-    icon:SetPoint("TOPRIGHT", itemButton, "TOPRIGHT", -ICON_INSET, -ICON_INSET)
-    itemButton.InventoryValueIcon = icon
-    return icon
+    icon:SetPoint("CENTER", backing, "CENTER", 0, 0)
+
+    pictures = { backing = backing, icon = icon }
+    itemButton.InventoryValueMark = pictures
+    return pictures
 end
 
 local function showMark(itemButton, mark)
-    local icon = getOrCreateIcon(itemButton)
-    icon:SetTexture(Highlight.ICON_TEXTURES[mark.icon])
-    icon:Show()
+    local pictures = getOrCreateMarkPictures(itemButton)
+    pictures.icon:SetTexture(Highlight.ICON_TEXTURES[mark.icon])
+    pictures.backing:Show()
+    pictures.icon:Show()
 end
 
 function Highlight:Clear()
     for _, itemButton in ipairs(markedButtons) do
-        itemButton.InventoryValueIcon:Hide()
+        itemButton.InventoryValueMark.backing:Hide()
+        itemButton.InventoryValueMark.icon:Hide()
     end
     markedButtons = {}
 end
