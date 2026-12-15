@@ -44,29 +44,34 @@ local PROFESSION_TOOL_ITEM_IDS = {
 -- stay left out of the total, like any subclass that is not ticked.
 local OFFERED_SUBCLASS_IDS = { 0, 1, 2, 3, 4, 5, 7 }
 
--- True when the item is left out of the total. `itemId` may be nil for a link
--- that has no item ID. A consumable subclass the options list does not know is
--- excluded too, so "all consumables are excluded" holds for any subclass the
--- client adds.
-function Exclusions:IsExcluded(itemId, classID, subclassID, isInEquipmentSet)
+-- Why the item is left out of the total, as a short text, or nil when it is
+-- not left out. `itemId` may be nil for a link that has no item ID. A consumable
+-- subclass the options list does not know is left out too, so "all consumables
+-- are excluded" holds for any subclass the client adds.
+function Exclusions:GetExclusionReason(itemId, classID, subclassID, isInEquipmentSet)
     if isInEquipmentSet then
-        return true
+        return "in an equipment set"
     end
     if itemId ~= nil then
         if ALWAYS_IGNORED_ITEM_IDS[itemId] then
-            return true
+            return "always ignored"
         end
         if PROFESSION_TOOL_ITEM_IDS[itemId] and not self:AreProfessionToolsCounted() then
-            return true
+            return "profession tool"
         end
         if InventoryValue.settings.ignoredItemIds[itemId] then
-            return true
+            return "on your ignore list"
         end
     end
-    if classID ~= CONSUMABLE_CLASS_ID then
-        return false
+    if classID == CONSUMABLE_CLASS_ID and not self:IsSubclassCounted(subclassID) then
+        return "consumable category not counted"
     end
-    return not self:IsSubclassCounted(subclassID)
+    return nil
+end
+
+-- True when the item is left out of the total.
+function Exclusions:IsExcluded(itemId, classID, subclassID, isInEquipmentSet)
+    return self:GetExclusionReason(itemId, classID, subclassID, isInEquipmentSet) ~= nil
 end
 
 -- Reads an item ID from an item link ("|Hitem:2901::::|h[Mining Pick]|h"), from

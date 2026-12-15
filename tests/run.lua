@@ -1483,6 +1483,186 @@ check("both bars and /iv show the auction total when the option is on", function
     expectEqual(reagentBar.auctionLabel.text, "", "reagent bar when off")
 end)
 
+-- ---------------------------------------------------------------------------
+-- Reasons, rows and the dev math window (the separate InventoryValueDebug addon)
+-- ---------------------------------------------------------------------------
+
+check("the addon table is shared with dev addons", function()
+    expectEqual(InventoryValueAddon, InventoryValue, "global addon table")
+end)
+
+check("every exclusion has a reason", function()
+    local exclusions = InventoryValue.Exclusions
+    InventoryValue.Exclusions:AddIgnoredItem(4242)
+    local reasons = {
+        set = exclusions:GetExclusionReason(1, 7, 0, true),
+        always = exclusions:GetExclusionReason(211527, 7, 0, false),
+        tool = exclusions:GetExclusionReason(2901, 7, 0, false),
+        ignored = exclusions:GetExclusionReason(4242, 7, 0, false),
+        consumable = exclusions:GetExclusionReason(1, 0, 1, false),
+        none = exclusions:GetExclusionReason(1, 7, 0, false),
+    }
+    InventoryValue.Exclusions:RemoveIgnoredItem(4242)
+
+    expectEqual(reasons.set, "in an equipment set", "set")
+    expectEqual(reasons.always, "always ignored", "always ignored")
+    expectEqual(reasons.tool, "profession tool", "tool")
+    expectEqual(reasons.ignored, "on your ignore list", "ignored")
+    expectEqual(reasons.consumable, "consumable category not counted", "consumable")
+    expectEqual(reasons.none, nil, "nothing to exclude")
+end)
+
+check("a scan keeps one row per stack with what was decided and why", function()
+    installAuctionAddons({ [SWORD_LINK] = 100000, [ORE_LINK] = 700, [POTION_LINK] = 500 }, {})
+    InventoryValue.AuctionPrices:SetEnabled(true)
+    local scan = scanBagWith({
+        { SWORD_LINK, 2 },
+        { POTION_LINK, 3 },
+        { ORE_LINK, 1 },
+        { SWORD_LINK, 1, true },
+        { UNKNOWN_LINK, 1 },
+    })
+    removeAuctionAddons()
+    local rows = scan.rows
+
+    expectEqual(#rows, 5, "rows")
+    expectEqual(rows[1].vendorStatus, "counted", "sword vendor status")
+    expectEqual(rows[1].auctionStatus, "counted", "sword auction status")
+    expectEqual(rows[1].auctionUnitCopper, 100000, "sword auction price")
+    expectEqual(rows[1].count, 2, "sword count")
+    expectEqual(rows[2].vendorStatus, "left out", "potion vendor status")
+    expectEqual(rows[2].auctionStatus, "left out", "potion auction status")
+    expectEqual(rows[2].exclusionReason, "consumable category not counted", "potion reason")
+    expectEqual(rows[3].vendorStatus, "no vendor price", "ore vendor status")
+    expectEqual(rows[3].auctionStatus, "counted", "ore auction status")
+    expectEqual(rows[4].auctionStatus, "soulbound", "bound sword auction status")
+    expectEqual(rows[4].isBound, true, "bound flag")
+    expectEqual(rows[5].vendorStatus, "loading", "unknown item")
+    expectEqual(rows[5].bagId, 0, "row bag")
+    expectEqual(rows[5].slotIndex, 5, "row slot")
+end)
+
+check("without auction prices the rows have no auction status", function()
+    local scan = scanBagWith({ { SWORD_LINK, 1 } })
+    expectEqual(scan.rows[1].auctionStatus, nil, "auction status")
+end)
+
+check("a dev addon can add a slash subcommand", function()
+    local receivedInput = nil
+    InventoryValue.Commands:Register("probe", function(input) receivedInput = input end)
+    SlashCmdList["INVENTORYVALUE"]("probe extra words")
+    expectEqual(receivedInput, "extra words", "text after the subcommand")
+end)
+
+check("/iv debug prints the usage while the dev addon is not loaded", function()
+    local firstLine = #chatLines + 1
+    SlashCmdList["INVENTORYVALUE"]("debug")
+    expectEqual(chatLines[firstLine]:find("usage", 1, true) ~= nil, true, "usage line")
+end)
+
+local devNamespace = nil
+
+check("the dev addon loads against the shared addon table", function()
+    local tocContents = readAddonFile("../InventoryValueDebug/InventoryValueDebug.toc")
+    devNamespace = {}
+    for line in tocContents:gmatch("[^\r\n]+") do
+        line = line:gsub("%s+$", "")
+        if line ~= "" and not line:match("^#") then
+            local chunk = assert(loadString(readAddonFile("../InventoryValueDebug/" .. line), "@" .. line))
+            chunk("InventoryValueDebug", devNamespace)
+        end
+    end
+    expectEqual(devNamespace.MathWindow ~= nil, true, "math window module")
+end)
+
+check("a row is written out as the math behind it", function()
+    local describe = devNamespace.MathWindow.DescribeRow
+    local countedText = describe({
+        bagId = 0, slotIndex = 3, name = "Worn Sword", count = 2, vendorUnitCopper = 50000,
+        auctionUnitCopper = 100000, vendorStatus = "counted", auctionStatus = "counted",
+    })
+    local leftOutText = describe({
+        bagId = 1, slotIndex = 7, name = "Healing Potion", count = 3, vendorUnitCopper = 300,
+        vendorStatus = "left out", auctionStatus = "left out",
+        exclusionReason = "consumable category not counted",
+    })
+    local loadingText = describe({ bagId = 0, slotIndex = 5, link = "item:9999", count = 1, vendorStatus = "loading" })
+
+    expectEqual(countedText, "0:3  Worn Sword x2  vendor 5g each = 10g  auction 10g each = 20g"
+        .. "  [vendor: counted] [auction: counted]", "counted row")
+    expectEqual(leftOutText, "1:7  Healing Potion x3  vendor 3s each = 9s  auction -"
+        .. "  [vendor: left out (consumable category not counted)]"
+        .. " [auction: left out (consumable category not counted)]", "left out row")
+    expectEqual(loadingText, "0:5  item:9999 x1  vendor -  auction -  [vendor: loading]", "loading row")
+end)
+
+check("/iv debug opens a paged window with the totals and the rows", function()
+    local savedBag = bags[0]
+    createBag(0, 17)
+    for slotIndex = 1, 17 do
+        putItem(0, slotIndex, SWORD_LINK, 1)
+    end
+    local fontStringsBefore = #optionsWidgets.fontStrings
+    local buttonsBefore = #optionsWidgets.buttons
+
+    local originalCreateFrame = CreateFrame
+    CreateFrame = function(frameType)
+        local frame = createLooseFrame(frameType)
+        if frameType == "Button" then
+            optionsWidgets.buttons[#optionsWidgets.buttons + 1] = frame
+        end
+        return frame
+    end
+    UIParent = {}
+    UISpecialFrames = {}
+    SlashCmdList["INVENTORYVALUE"]("debug")
+    CreateFrame = originalCreateFrame
+
+    local function hasText(expectedText)
+        for index = fontStringsBefore + 1, #optionsWidgets.fontStrings do
+            if optionsWidgets.fontStrings[index].text == expectedText then
+                return true
+            end
+        end
+        return false
+    end
+    local function countRowTexts()
+        local rowCount = 0
+        for index = fontStringsBefore + 1, #optionsWidgets.fontStrings do
+            local fontString = optionsWidgets.fontStrings[index]
+            if fontString.shown ~= false and fontString.text:find("^%d+:%d+  ") then
+                rowCount = rowCount + 1
+            end
+        end
+        return rowCount
+    end
+    local nextButton, previousButton
+    for index = buttonsBefore + 1, #optionsWidgets.buttons do
+        local button = optionsWidgets.buttons[index]
+        if button.text == "Next" then nextButton = button end
+        if button.text == "Previous" then previousButton = button end
+    end
+
+    local scan = InventoryValue.Valuation:ScanBags()
+    local totalRowCount = #scan.rows + #InventoryValue.Valuation:ScanReagentBag().rows
+    local firstPageRows = countRowTexts()
+    local pageOneText = hasText("Page 1 of 2")
+    nextButton.scripts["OnClick"](nextButton)
+    local secondPageRows = countRowTexts()
+    local pageTwoText = hasText("Page 2 of 2")
+    previousButton.scripts["OnClick"](previousButton)
+    bags[0] = savedBag
+
+    expectEqual(hasText("Main bags - vendor total: " .. InventoryValue.Money:FormatShort(scan.totalCopper)
+        .. ", the rows add up to: " .. InventoryValue.Money:FormatShort(scan.totalCopper)), true, "main bags line")
+    expectEqual(hasText("Auction prices are off"), true, "auction line")
+    expectEqual(totalRowCount > 15 and totalRowCount <= 30, true, "two pages of rows")
+    expectEqual(pageOneText, true, "first page number")
+    expectEqual(firstPageRows, 15, "rows on the first page")
+    expectEqual(secondPageRows, totalRowCount - 15, "rows on the second page")
+    expectEqual(pageTwoText, true, "second page number")
+end)
+
 check("hide command hides the label", function()
     SlashCmdList["INVENTORYVALUE"]("hide")
     expectEqual(InventoryValue.settings.showLabel, false, "setting")

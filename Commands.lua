@@ -51,6 +51,9 @@ local function toggleVendorGlow()
     end
 end
 
+local Commands = {}
+InventoryValue.Commands = Commands
+
 local subcommands = {
     vendorglow = toggleVendorGlow,
     value = printSummary,
@@ -69,11 +72,17 @@ local subcommands = {
     end,
 }
 
+-- Lets another addon add a subcommand. It does not appear in the usage text.
+-- The handler gets the text after the subcommand's name.
+function Commands:Register(subcommandName, handler)
+    subcommands[subcommandName] = handler
+end
+
 local USAGE = "usage: /iv [show | hide | refresh | options | vendorglow]"
 
 SLASH_INVENTORYVALUE1 = "/iv"
 SlashCmdList["INVENTORYVALUE"] = function(input)
-    local subcommandName = input:match("^%s*(%S*)")
+    local subcommandName, remainingText = input:match("^%s*(%S*)%s*(.*)$")
     if subcommandName == "" then
         printSummary()
         return
@@ -83,5 +92,5 @@ SlashCmdList["INVENTORYVALUE"] = function(input)
         printLine(USAGE)
         return
     end
-    subcommand()
+    subcommand(remainingText)
 end

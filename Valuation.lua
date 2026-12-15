@@ -26,6 +26,11 @@ local REAGENT_BAG_IDS = { Valuation.REAGENT_BAG_ID }
 --                        sorted most valuable stack first,
 --   unknownLinks       = item links whose data has not loaded yet,
 --   noVendorValueCount = number of stacks a vendor would not buy,
+--   rows               = one entry per stack, in bag order, with what was decided
+--                        and why (`vendorStatus` is "counted", "no vendor price",
+--                        "left out" or "loading"; `auctionStatus` is nil, "counted",
+--                        "soulbound", "no price" or "left out"; plus the prices
+--                        and `exclusionReason`),
 --   marks              = { { bagId, slotIndex, hasGlow, icon }, ... }: the slots
 --                        to mark at a vendor, `icon` being "coin" or "auction",
 --   auctionSourceName  = name of the addon the auction prices come from, or nil,
@@ -43,6 +48,7 @@ local function scanBagList(bagIds)
     local scan = {
         totalCopper = 0,
         items = {},
+        rows = {},
         marks = {},
         unknownLinks = {},
         noVendorValueCount = 0,
@@ -60,34 +66,55 @@ local function scanBagList(bagIds)
         for slotIndex = 1, slotCount do
             local bagItem = InventoryValue.Container:GetItem(bagId, slotIndex)
             if bagItem ~= nil then
+                local row = {
+                    link = bagItem.link, bagId = bagId, slotIndex = slotIndex, count = bagItem.count,
+                }
+                scan.rows[#scan.rows + 1] = row
                 local name, _, _, _, _, _, _, _, _, _, sellPrice, classID, subclassID = C_Item.GetItemInfo(bagItem.link)
                 if name == nil then
+                    row.vendorStatus = "loading"
                     scan.unknownLinks[#scan.unknownLinks + 1] = bagItem.link
                 else
                     -- Items a vendor will not buy have a price of zero.
                     local unitCopper = sellPrice or 0
-                    local isExcluded = InventoryValue.Exclusions:IsExcluded(bagItem.itemId, classID, subclassID,
-                        InventoryValue.Container:IsInEquipmentSet(bagId, slotIndex))
+                    local exclusionReason = InventoryValue.Exclusions:GetExclusionReason(bagItem.itemId, classID,
+                        subclassID, InventoryValue.Container:IsInEquipmentSet(bagId, slotIndex))
+                    row.name = name
+                    row.vendorUnitCopper = unitCopper
+                    row.exclusionReason = exclusionReason
 
                     local auctionUnitCopper = nil
-                    if auctionSource ~= nil and not isExcluded
-                        and not InventoryValue.Container:IsBound(bagId, slotIndex) then
-                        auctionUnitCopper = auctionSource.getUnitPrice(bagItem.link)
-                        if auctionUnitCopper == nil then
-                            scan.auctionUnpricedCount = scan.auctionUnpricedCount + 1
+                    if auctionSource ~= nil then
+                        if exclusionReason ~= nil then
+                            row.auctionStatus = "left out"
+                        elseif InventoryValue.Container:IsBound(bagId, slotIndex) then
+                            row.isBound = true
+                            row.auctionStatus = "soulbound"
                         else
-                            scan.auctionCopper = scan.auctionCopper + auctionUnitCopper * bagItem.count
+                            row.isBound = false
+                            auctionUnitCopper = auctionSource.getUnitPrice(bagItem.link)
+                            if auctionUnitCopper == nil then
+                                row.auctionStatus = "no price"
+                                scan.auctionUnpricedCount = scan.auctionUnpricedCount + 1
+                            else
+                                row.auctionStatus = "counted"
+                                row.auctionUnitCopper = auctionUnitCopper
+                                scan.auctionCopper = scan.auctionCopper + auctionUnitCopper * bagItem.count
+                            end
                         end
                     end
 
                     if unitCopper == 0 then
+                        row.vendorStatus = "no vendor price"
                         scan.noVendorValueCount = scan.noVendorValueCount + 1
                         if auctionUnitCopper ~= nil then
                             addMark(scan, bagId, slotIndex, false, "auction")
                         end
-                    elseif isExcluded then
+                    elseif exclusionReason ~= nil then
+                        row.vendorStatus = "left out"
                         scan.excludedCount = scan.excludedCount + 1
                     else
+                        row.vendorStatus = "counted"
                         local stackCopper = unitCopper * bagItem.count
                         scan.totalCopper = scan.totalCopper + stackCopper
                         scan.items[#scan.items + 1] = {
