@@ -15,7 +15,7 @@ local INVENTORY_BAG_IDS = { 0, 1, 2, 3, 4 }
 --   unknownLinks       = item links whose data has not loaded yet,
 --   noVendorValueCount = number of stacks a vendor would not buy,
 --   excludedCount      = number of stacks left out of the total by Exclusions
---                        (consumables, profession tools, always-ignored items),
+--                        (consumables, profession tools, equipment set items, ignored items),
 -- }
 function Valuation:ScanBags()
     local scan = {
@@ -37,7 +37,9 @@ function Valuation:ScanBags()
                 else
                     -- Items a vendor will not buy have a price of zero.
                     local unitCopper = sellPrice or 0
-                    if unitCopper > 0 and InventoryValue.Exclusions:IsExcluded(bagItem.itemId, classID, subclassID) then
+                    local isInEquipmentSet = InventoryValue.Container:IsInEquipmentSet(bagId, slotIndex)
+                    if unitCopper > 0 and InventoryValue.Exclusions:IsExcluded(
+                        bagItem.itemId, classID, subclassID, isInEquipmentSet) then
                         scan.excludedCount = scan.excludedCount + 1
                     elseif unitCopper > 0 then
                         local stackCopper = unitCopper * bagItem.count

@@ -117,7 +117,16 @@ local function getBagSlot(bagId, slotIndex)
     return bag.slots[slotIndex]
 end
 
+-- Slots whose item belongs to an equipment set, keyed "bagId:slotIndex".
+local slotsInEquipmentSet = {}
+
 C_Container = {
+    GetContainerItemEquipmentSetInfo = function(bagId, slotIndex)
+        if slotsInEquipmentSet[bagId .. ":" .. slotIndex] then
+            return true, "Tank, Ret"
+        end
+        return false, ""
+    end,
     GetContainerNumSlots = function(bagId)
         local bag = bags[bagId]
         if bag == nil then
@@ -1023,6 +1032,52 @@ check("bag events in the same frame cause one refresh", function()
     fireEvent("BAG_UPDATE", 1)
     fireEvent("BAG_UPDATE", 2)
     expectEqual(flushTimers(), 1, "scheduled refreshes")
+end)
+
+check("an item in an equipment set is left out, the same item outside a set counts", function()
+    slotsInEquipmentSet["0:1"] = true
+    local scan = scanBagWith({ { SWORD_LINK, 1 }, { SWORD_LINK, 1 } })
+    slotsInEquipmentSet["0:1"] = nil
+
+    expectEqual(#scan.items, 1, "counted stacks")
+    expectEqual(scan.items[1].slotIndex, 2, "counted slot")
+    expectEqual(scan.totalCopper, scan.items[1].stackCopper, "total")
+    expectEqual(scan.excludedCount, 1, "excluded stacks")
+end)
+
+check("an equipment set item gets no glow and no coin at a vendor", function()
+    local buttonsBySlot, restoreWindow = installStubBagWindow()
+    local setItem = InventoryValue.Valuation:ScanBags().items[1]
+    local slotKey = setItem.bagId .. ":" .. setItem.slotIndex
+
+    slotsInEquipmentSet[slotKey] = true
+    fireEvent("MERCHANT_SHOW")
+    local hasBorder = buttonsBySlot[slotKey]:HasBorder()
+    local hasCoin = buttonsBySlot[slotKey]:HasCoin()
+    fireEvent("MERCHANT_CLOSED")
+    slotsInEquipmentSet[slotKey] = nil
+    restoreWindow()
+
+    expectEqual(hasBorder, false, "glow on the set item")
+    expectEqual(hasCoin, false, "coin on the set item")
+end)
+
+check("changing an equipment set updates the label", function()
+    local scanBefore = InventoryValue.Valuation:ScanBags()
+    local setItem = scanBefore.items[1]
+    local slotKey = setItem.bagId .. ":" .. setItem.slotIndex
+
+    slotsInEquipmentSet[slotKey] = true
+    fireEvent("EQUIPMENT_SETS_CHANGED")
+    flushTimers()
+    local textInSet = createdFontStrings[1].text
+    slotsInEquipmentSet[slotKey] = nil
+    fireEvent("EQUIPMENT_SETS_CHANGED")
+    flushTimers()
+
+    local totalWithout = scanBefore.totalCopper - setItem.stackCopper
+    expectEqual(textInSet, InventoryValue.Money:FormatWithIcons(totalWithout), "text with the item in a set")
+    expectEqual(createdFontStrings[1].text, InventoryValue.Money:FormatWithIcons(scanBefore.totalCopper), "text after removal")
 end)
 
 check("label updates when late item data arrives", function()

@@ -9,6 +9,7 @@ local addonName, InventoryValue = ...
 --   * items that are always ignored (the IDs below), with no setting.
 --   * items the player ignores from the options window (one list for the
 --     whole account).
+--   * items that are in an equipment set: kept to wear, with no setting.
 local Exclusions = {}
 InventoryValue.Exclusions = Exclusions
 
@@ -46,7 +47,10 @@ local OFFERED_SUBCLASS_IDS = { 0, 1, 2, 3, 4, 5, 7 }
 -- that has no item ID. A consumable subclass the options list does not know is
 -- excluded too, so "all consumables are excluded" holds for any subclass the
 -- client adds.
-function Exclusions:IsExcluded(itemId, classID, subclassID)
+function Exclusions:IsExcluded(itemId, classID, subclassID, isInEquipmentSet)
+    if isInEquipmentSet then
+        return true
+    end
     if itemId ~= nil then
         if ALWAYS_IGNORED_ITEM_IDS[itemId] then
             return true

@@ -153,3 +153,5 @@ UI.RequestRefresh = requestRefresh
 -- whose data finished loading. Both only ask for a refresh; they are merged.
 InventoryValue:RegisterEvent("BAG_UPDATE", requestRefresh)
 InventoryValue:RegisterEvent("GET_ITEM_INFO_RECEIVED", requestRefresh)
+-- Changing an equipment set moves no items, so no bag event follows it.
+InventoryValue:RegisterEvent("EQUIPMENT_SETS_CHANGED", requestRefresh)

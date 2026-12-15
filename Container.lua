@@ -11,12 +11,19 @@ if type(containerApi) ~= "table" or type(containerApi.GetContainerNumSlots) ~= "
 end
 if type(containerApi.GetContainerNumSlots) ~= "function"
     or type(containerApi.GetContainerItemLink) ~= "function"
-    or type(containerApi.GetContainerItemInfo) ~= "function" then
+    or type(containerApi.GetContainerItemInfo) ~= "function"
+    or type(containerApi.GetContainerItemEquipmentSetInfo) ~= "function" then
     error("InventoryValue: this client does not provide the container API")
 end
 
 function Container:GetNumSlots(bagId)
     return containerApi.GetContainerNumSlots(bagId) or 0
+end
+
+-- True when the item in this slot belongs to one of the player's equipment sets.
+function Container:IsInEquipmentSet(bagId, slotIndex)
+    local isInSet = containerApi.GetContainerItemEquipmentSetInfo(bagId, slotIndex)
+    return isInSet
 end
 
 -- Returns { link = itemLink, count = stackSize, itemId = number or nil } for an
