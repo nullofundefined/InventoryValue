@@ -142,9 +142,7 @@ local function createOptionsFrame()
     -- Lets the Escape key close the window.
     table.insert(UISpecialFrames, FRAME_NAME)
 
-    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOP", frame, "TOP", 0, -PADDING)
-    title:SetText("Inventory Value")
+    frame.TitleText:SetText("Inventory Value")
 
     vendorGlowCheckButton = createVendorGlowRow(frame)
     vendorCoinCheckButton = createVendorCoinRow(frame)

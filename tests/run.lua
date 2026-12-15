@@ -572,7 +572,7 @@ local function removeAuctionAddons()
 end
 
 -- Widgets the options window created, filled in when the window is first built.
-local optionsWidgets = { checkButtons = {}, buttons = {}, editBoxes = {}, fontStrings = {} }
+local optionsWidgets = { checkButtons = {}, buttons = {}, editBoxes = {}, fontStrings = {}, frames = {} }
 
 local function createLooseFrame(frameType)
     local frame = { frameType = frameType, scripts = {}, checked = false, text = "", enabled = true }
@@ -592,6 +592,11 @@ local function createLooseFrame(frameType)
         local fontString = createLooseFrame("FontString")
         optionsWidgets.fontStrings[#optionsWidgets.fontStrings + 1] = fontString
         return fontString
+    end
+    -- The window template brings a title text of its own.
+    if frameType == "Frame" then
+        frame.TitleText = createLooseFrame("FontString")
+        optionsWidgets.frames[#optionsWidgets.frames + 1] = frame
     end
     return setmetatable(frame, { __index = function()
         return function() return createLooseFrame("Region") end
@@ -1690,6 +1695,15 @@ check("the auction table lists what counts at auction", function()
     expectEqual(firstText:find(" x%d+$") ~= nil, true, "an item line")
     expectEqual(valueText, InventoryValue.Money:FormatShort(90000 * tonumber(firstText:match(" x(%d+)$"))), "stack value")
     expectEqual(totalText, "Total: " .. InventoryValue.Money:FormatShort(scan.auctionCopper), "auction total")
+end)
+
+check("both windows use the title text of the window template", function()
+    local titles = {}
+    for _, frame in ipairs(optionsWidgets.frames) do
+        titles[frame.TitleText.text] = true
+    end
+    expectEqual(titles["Inventory Value"], true, "options window title")
+    expectEqual(titles["Inventory Value - the math"], true, "math window title")
 end)
 
 check("hide command hides the label", function()
