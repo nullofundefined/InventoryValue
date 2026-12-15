@@ -22,6 +22,7 @@ local CONSUMABLE_CLASS_ID = Enum.ItemClass.Consumable
 
 -- Item IDs the player confirmed in the game.
 local ALWAYS_IGNORED_ITEM_IDS = {
+    [11122] = true,  -- Carrot on a Stick
     [211527] = true, -- Cozy Sleeping Bag
 }
 

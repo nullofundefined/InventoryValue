@@ -435,6 +435,15 @@ check("the Cozy Sleeping Bag is always left out", function()
     expectEqual(scanWithToolsCounted.totalCopper, 0, "total when tools are counted")
 end)
 
+local CARROT_ON_A_STICK_LINK = "|cff1eff00|Hitem:11122::::::::|h[Carrot on a Stick]|h|r"
+defineItem(CARROT_ON_A_STICK_LINK, "Carrot on a Stick", 40)
+
+check("the Carrot on a Stick is always left out", function()
+    local scan = scanBagWith({ { CARROT_ON_A_STICK_LINK, 1 }, { SWORD_LINK, 1 } })
+    expectEqual(scan.totalCopper, 50000, "total")
+    expectEqual(scan.excludedCount, 1, "excluded stacks")
+end)
+
 check("profession tools are left out unless the player counts them", function()
     local ignoredScan = scanBagWith({ { MINING_PICK_LINK, 1 }, { SWORD_LINK, 1 } })
     InventoryValue.Exclusions:SetProfessionToolsCounted(true)
