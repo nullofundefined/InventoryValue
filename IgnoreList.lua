@@ -42,7 +42,7 @@ local function getPageCount(ignoredItemCount)
 end
 
 local function getItemLabel(itemId)
-    local itemName = GetItemInfo(itemId)
+    local itemName = C_Item.GetItemInfo(itemId)
     if itemName == nil then
         -- The client has not loaded this item yet; the list redraws when it has.
         return "Item " .. itemId

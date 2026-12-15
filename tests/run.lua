@@ -82,7 +82,10 @@ local function defineItem(itemLink, name, sellPrice, classID, subclassID)
     }
 end
 
-function GetItemInfo(itemLink)
+-- The client has no global GetItemInfo, only C_Item.GetItemInfo.
+C_Item = {}
+
+function C_Item.GetItemInfo(itemLink)
     local item = itemDatabase[itemLink]
     if item == nil then
         return nil
@@ -393,9 +396,9 @@ end)
 check("subclass names come from C_Item when the client has no global lookup", function()
     local globalLookup = GetItemSubClassInfo
     GetItemSubClassInfo = nil
-    C_Item = { GetItemSubClassInfo = globalLookup }
+    C_Item.GetItemSubClassInfo = globalLookup
     local subclasses = InventoryValue.Exclusions:GetConsumableSubclasses()
-    C_Item = nil
+    C_Item.GetItemSubClassInfo = nil
     GetItemSubClassInfo = globalLookup
     expectEqual(#subclasses, 7, "listed subclasses")
 end)

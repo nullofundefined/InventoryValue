@@ -31,7 +31,7 @@ function Valuation:ScanBags()
         for slotIndex = 1, slotCount do
             local bagItem = InventoryValue.Container:GetItem(bagId, slotIndex)
             if bagItem ~= nil then
-                local name, _, _, _, _, _, _, _, _, _, sellPrice, classID, subclassID = GetItemInfo(bagItem.link)
+                local name, _, _, _, _, _, _, _, _, _, sellPrice, classID, subclassID = C_Item.GetItemInfo(bagItem.link)
                 if name == nil then
                     scan.unknownLinks[#scan.unknownLinks + 1] = bagItem.link
                 else
