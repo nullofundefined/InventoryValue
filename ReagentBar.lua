@@ -60,17 +60,24 @@ local function showsReagentBag(bagWindow)
     return bagWindow:GetID() == InventoryValue.Valuation.REAGENT_BAG_ID
 end
 
-local function updateRoom(bagWindow)
-    InventoryValue.BagWindowRoom:Set(bagWindow,
-        showsReagentBag(bagWindow) and InventoryValue.settings.showLabel)
+local function needsRoom(bagWindow)
+    return showsReagentBag(bagWindow) and InventoryValue.settings.showLabel
+end
+
+local function updateWindowRoom(bagWindow)
+    InventoryValue.BagWindowRoom:SetWindow(bagWindow, needsRoom(bagWindow))
+end
+
+local function updateSlotRoom(bagWindow)
+    InventoryValue.BagWindowRoom:SetSlots(bagWindow, needsRoom(bagWindow))
 end
 
 local function createBarOnWindow(bagWindow)
     bagWindow.InventoryValueReagentBar = createBar(bagWindow)
     -- The client lays the window out again at times of its own choosing, which
     -- undoes the room; put it back straight after.
-    hooksecurefunc(bagWindow, "UpdateFrameSize", updateRoom)
-    hooksecurefunc(bagWindow, "UpdateItemLayout", updateRoom)
+    hooksecurefunc(bagWindow, "UpdateFrameSize", updateWindowRoom)
+    hooksecurefunc(bagWindow, "UpdateItemLayout", updateSlotRoom)
 end
 
 -- The client decides which window shows which bag each time a bag opens, so
@@ -95,7 +102,12 @@ function ReagentBar:Update(scan)
                 else
                     bar:Hide()
                 end
-                updateRoom(bagWindow)
+                -- A closed window is laid out again when it opens, and the
+                -- hooks above make the room then.
+                if bagWindow:IsShown() then
+                    updateWindowRoom(bagWindow)
+                    updateSlotRoom(bagWindow)
+                end
             end
         end
     end

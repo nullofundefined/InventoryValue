@@ -1165,6 +1165,10 @@ local CLIENT_SLOT_OFFSETS = { 9, 51 }
 
 local function addPosition(itemButton)
     function itemButton:GetPoint()
+        -- A button the client has not placed yet has no anchor at all.
+        if self.offsetY == nil then
+            return
+        end
         return "BOTTOMRIGHT", reagentWindow, "BOTTOMRIGHT", -7, self.offsetY
     end
     function itemButton:SetPoint(_, _, _, _, offsetY)
@@ -1257,6 +1261,28 @@ check("the room stays when the client lays the window out again", function()
     expectLayout(160, 29, 71, "after a client layout")
     reagentWindow:UpdateItemLayout()
     expectLayout(160, 29, 71, "after the slots alone")
+end)
+
+check("the client may resize the window before it places the slots", function()
+    for _, itemButton in ipairs(reagentButtons) do
+        itemButton.offsetY = nil
+    end
+    reagentWindow:UpdateFrameSize()
+    reagentWindow:UpdateItemLayout()
+    expectLayout(160, 29, 71, "after the slots were placed")
+end)
+
+check("a closed reagent window is left alone", function()
+    function reagentWindow:IsShown() return false end
+    for _, itemButton in ipairs(reagentButtons) do
+        itemButton.offsetY = nil
+    end
+    local succeeded = pcall(function() InventoryValue.UI:Refresh() end)
+    function reagentWindow:IsShown() return true end
+    reagentWindow:UpdateItemLayout()
+
+    expectEqual(succeeded, true, "refresh with the window closed")
+    expectLayout(160, 29, 71, "after reopening")
 end)
 
 check("a window that shows another bag or has its label hidden keeps the client layout", function()

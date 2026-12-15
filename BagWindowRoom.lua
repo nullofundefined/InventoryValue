@@ -16,7 +16,9 @@ local function getShiftedState(currentValue, shiftedValue)
     return shiftedValue ~= nil and math.abs(currentValue - shiftedValue) < TOLERANCE
 end
 
-local function setWindowRoom(bagWindow, hasRoom)
+-- Window and slots are set apart because the client resizes the window and
+-- places the slots in separate steps. Both are safe to call any number of times.
+function BagWindowRoom:SetWindow(bagWindow, hasRoom)
     local height = bagWindow:GetHeight()
     local isShifted = getShiftedState(height, bagWindow.InventoryValueHeight)
     if hasRoom and not isShifted then
@@ -40,9 +42,8 @@ local function setButtonRoom(itemButton, hasRoom)
     end
 end
 
--- Safe to call any number of times.
-function BagWindowRoom:Set(bagWindow, hasRoom)
-    setWindowRoom(bagWindow, hasRoom)
+-- Only call this once the client has placed the slot buttons.
+function BagWindowRoom:SetSlots(bagWindow, hasRoom)
     for _, itemButton in bagWindow:EnumerateValidItems() do
         setButtonRoom(itemButton, hasRoom)
     end
