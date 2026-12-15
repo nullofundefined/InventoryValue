@@ -31,8 +31,8 @@ local REAGENT_BAG_IDS = { Valuation.REAGENT_BAG_ID }
 --                        "left out" or "loading"; `auctionStatus` is nil, "counted",
 --                        "soulbound", "no price" or "left out"; plus the prices
 --                        and `exclusionReason`),
---   marks              = { { bagId, slotIndex, hasGlow, icon }, ... }: the slots
---                        to mark at a vendor, `icon` being "coin" or "auction",
+--   marks              = { { bagId, slotIndex, icon }, ... }: the slots to mark
+--                        at a vendor, `icon` being "coin" or "auction",
 --   auctionSourceName  = name of the addon the auction prices come from, or nil,
 --   auctionCopper      = what the auction house would give, or nil when auction
 --                        prices are off or the chosen source is not installed,
@@ -40,8 +40,8 @@ local REAGENT_BAG_IDS = { Valuation.REAGENT_BAG_ID }
 --   excludedCount      = number of stacks left out of the total by Exclusions
 --                        (consumables, profession tools, equipment set items, ignored items),
 -- }
-local function addMark(scan, bagId, slotIndex, hasGlow, icon)
-    scan.marks[#scan.marks + 1] = { bagId = bagId, slotIndex = slotIndex, hasGlow = hasGlow, icon = icon }
+local function addMark(scan, bagId, slotIndex, icon)
+    scan.marks[#scan.marks + 1] = { bagId = bagId, slotIndex = slotIndex, icon = icon }
 end
 
 local function scanBagList(bagIds)
@@ -108,7 +108,7 @@ local function scanBagList(bagIds)
                         row.vendorStatus = "no vendor price"
                         scan.noVendorValueCount = scan.noVendorValueCount + 1
                         if auctionUnitCopper ~= nil then
-                            addMark(scan, bagId, slotIndex, false, "auction")
+                            addMark(scan, bagId, slotIndex, "auction")
                         end
                     elseif exclusionReason ~= nil then
                         row.vendorStatus = "left out"
@@ -128,7 +128,7 @@ local function scanBagList(bagIds)
                         }
                         local isWorthListing = auctionUnitCopper ~= nil
                             and auctionUnitCopper >= CLEARLY_MORE_FACTOR * unitCopper
-                        addMark(scan, bagId, slotIndex, true, isWorthListing and "auction" or "coin")
+                        addMark(scan, bagId, slotIndex, isWorthListing and "auction" or "coin")
                     end
                 end
             end

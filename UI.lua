@@ -144,7 +144,7 @@ function UI:Refresh()
             marks[#marks + 1] = mark
         end
     end
-    InventoryValue.VendorGlow:Update(marks)
+    InventoryValue.VendorMarks:Update(marks)
 end
 
 function UI:Initialize()
@@ -168,7 +168,7 @@ function UI:Initialize()
         return
     end
 
-    InventoryValue.VendorGlow:Initialize(function()
+    InventoryValue.VendorMarks:Initialize(function()
         UI:RequestRefresh()
     end)
     self:SetLabelVisible(InventoryValue.settings.showLabel)

@@ -41,21 +41,10 @@ local function setLabelVisible(isVisible)
     end
 end
 
-local function toggleVendorGlow()
-    local isEnabled = not InventoryValue.settings.vendorGlow
-    InventoryValue.VendorGlow:SetEnabled(isEnabled)
-    if isEnabled then
-        printLine("vendor highlight on.")
-    else
-        printLine("vendor highlight off.")
-    end
-end
-
 local Commands = {}
 InventoryValue.Commands = Commands
 
 local subcommands = {
-    vendorglow = toggleVendorGlow,
     value = printSummary,
     refresh = function()
         InventoryValue.UI:Refresh()
@@ -78,7 +67,7 @@ function Commands:Register(subcommandName, handler)
     subcommands[subcommandName] = handler
 end
 
-local USAGE = "usage: /iv [show | hide | refresh | options | vendorglow]"
+local USAGE = "usage: /iv [show | hide | refresh | options]"
 
 SLASH_INVENTORYVALUE1 = "/iv"
 SlashCmdList["INVENTORYVALUE"] = function(input)

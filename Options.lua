@@ -1,7 +1,7 @@
 local _, InventoryValue = ...
 
--- A small window with the addon's choices: whether counted items glow green and
--- show a coin at a vendor, whether profession tools count, whether auction
+-- A small window with the addon's choices: whether counted items are marked at
+-- a vendor, whether profession tools count, whether auction
 -- prices show and from which addon, which consumable categories count toward
 -- the total, and which single items to ignore (IgnoreList.lua).
 -- Everything not ticked in the category list is left out of the total.
@@ -16,14 +16,12 @@ local HINT_HEIGHT = 44
 local ROW_HEIGHT = 26
 local SECTION_GAP = 12
 local SUB_ROW_INDENT = 22
--- Tick boxes that are always there above the hint: the vendor glow, the vendor
--- coin, the profession tools and the auction prices. The auction source rows
--- come below them.
-local FIXED_TOGGLE_ROW_COUNT = 4
+-- Tick boxes that are always there above the hint: the vendor marks, the
+-- profession tools and the auction prices. The auction source rows come below.
+local FIXED_TOGGLE_ROW_COUNT = 3
 
 local optionsFrame = nil
-local vendorGlowCheckButton = nil
-local vendorCoinCheckButton = nil
+local vendorMarksCheckButton = nil
 local professionToolsCheckButton = nil
 local auctionCheckButton = nil
 local sourceCheckButtons = {}
@@ -42,26 +40,17 @@ local function createCheckRow(parentFrame, rowTop, rowLeft, labelText)
     return checkButton
 end
 
-local function createVendorGlowRow(parentFrame)
+local function createVendorMarksRow(parentFrame)
     local rowTop = PADDING + TITLE_HEIGHT
-    local checkButton = createCheckRow(parentFrame, rowTop, PADDING, "Highlight sellable items at vendors")
+    local checkButton = createCheckRow(parentFrame, rowTop, PADDING, "Mark sellable items at vendors")
     checkButton:SetScript("OnClick", function(self)
-        InventoryValue.VendorGlow:SetEnabled(self:GetChecked())
-    end)
-    return checkButton
-end
-
-local function createVendorCoinRow(parentFrame)
-    local rowTop = PADDING + TITLE_HEIGHT + ROW_HEIGHT
-    local checkButton = createCheckRow(parentFrame, rowTop, PADDING, "Show a coin on sellable items at vendors")
-    checkButton:SetScript("OnClick", function(self)
-        InventoryValue.VendorGlow:SetCoinEnabled(self:GetChecked())
+        InventoryValue.VendorMarks:SetEnabled(self:GetChecked())
     end)
     return checkButton
 end
 
 local function createProfessionToolsRow(parentFrame)
-    local rowTop = PADDING + TITLE_HEIGHT + 2 * ROW_HEIGHT
+    local rowTop = PADDING + TITLE_HEIGHT + ROW_HEIGHT
     local checkButton = createCheckRow(parentFrame, rowTop, PADDING, "Count profession tools")
     checkButton:SetScript("OnClick", function(self)
         InventoryValue.Exclusions:SetProfessionToolsCounted(self:GetChecked())
@@ -78,7 +67,7 @@ local function showAuctionChoices()
 end
 
 local function createAuctionRow(parentFrame)
-    local rowTop = PADDING + TITLE_HEIGHT + 3 * ROW_HEIGHT
+    local rowTop = PADDING + TITLE_HEIGHT + 2 * ROW_HEIGHT
     local checkButton = createCheckRow(parentFrame, rowTop, PADDING, "Show auction prices")
     checkButton:SetScript("OnClick", function(self)
         InventoryValue.AuctionPrices:SetEnabled(self:GetChecked())
@@ -144,8 +133,7 @@ local function createOptionsFrame()
 
     frame.TitleText:SetText("Inventory Value")
 
-    vendorGlowCheckButton = createVendorGlowRow(frame)
-    vendorCoinCheckButton = createVendorCoinRow(frame)
+    vendorMarksCheckButton = createVendorMarksRow(frame)
     professionToolsCheckButton = createProfessionToolsRow(frame)
     auctionCheckButton = createAuctionRow(frame)
     createSourceRows(frame, sources)
@@ -166,8 +154,7 @@ local function createOptionsFrame()
 end
 
 local function showCurrentChoices()
-    vendorGlowCheckButton:SetChecked(InventoryValue.settings.vendorGlow)
-    vendorCoinCheckButton:SetChecked(InventoryValue.settings.vendorCoin)
+    vendorMarksCheckButton:SetChecked(InventoryValue.settings.vendorMarks)
     professionToolsCheckButton:SetChecked(InventoryValue.Exclusions:AreProfessionToolsCounted())
     for _, checkButton in ipairs(categoryCheckButtons) do
         checkButton:SetChecked(InventoryValue.Exclusions:IsSubclassCounted(checkButton.subclassId))

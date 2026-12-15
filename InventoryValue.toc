@@ -16,7 +16,7 @@ Exclusions.lua
 AuctionPrices.lua
 Valuation.lua
 Highlight.lua
-VendorGlow.lua
+VendorMarks.lua
 BagWindowRoom.lua
 ReagentBar.lua
 IgnoreList.lua

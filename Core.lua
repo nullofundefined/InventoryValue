@@ -37,8 +37,7 @@ end)
 
 local DEFAULT_SETTINGS = {
     showLabel = true,
-    vendorGlow = true,
-    vendorCoin = true,
+    vendorMarks = true,
     countProfessionTools = false,
     useAuctionPrices = false,
 }
@@ -64,6 +63,9 @@ local function initializeSettings()
 
     local settings = InventoryValueDB.settings
     settings.highlightLowestValue = nil
+    -- Settings of the green glow and the coin, now one setting for the marks.
+    settings.vendorGlow = nil
+    settings.vendorCoin = nil
     settings.hasSeenProfessionNote = nil
     for settingName, defaultValue in pairs(DEFAULT_SETTINGS) do
         if settings[settingName] == nil then

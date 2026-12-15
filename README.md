@@ -21,10 +21,9 @@ Enable **Inventory Value** on the addon list, then reload the UI.
 - Open your bags: the total vendor value appears inside the footer bar at the
   bottom of the bag window, opposite your money.
 - While a vendor window is open, every bag item that counts toward the total
-  gets a steady green glow and a small gold coin on its top right corner.
-  Consumables you left out, and items with no vendor price, get neither. Both
-  go away when you close the vendor. `/iv options` turns the glow and the coin
-  on or off, each on its own.
+  gets a small gold coin on its top right corner. Consumables you left out, and
+  items with no vendor price, get none. The coins go away when you close the
+  vendor. `/iv options` turns them on or off.
 - Hover the total for a short summary (sellable stacks, items without vendor
   value, consumables left out, items still loading).
 - Consumables (potions, elixirs, flasks, food, scrolls, ...) are left out of the
@@ -35,7 +34,7 @@ Enable **Inventory Value** on the addon list, then reload the UI.
   Iron Fishing Pole) are also left out. Tick "Count profession tools" in
   `/iv options` to count them. The list is by item ID, so other tools need
   their ID added in `Exclusions.lua`.
-- Items in an equipment set are always left out. They get no glow and no coin.
+- Items in an equipment set are always left out. They get no mark at a vendor.
 - Auction prices are off by default. Tick "Show auction prices" in
   `/iv options` if you have TradeSkillMaster or Auctionator. Each bar then shows
   a second total (TSM uses the minimum buyout). Soulbound items never count, and
@@ -54,9 +53,8 @@ Enable **Inventory Value** on the addon list, then reload the UI.
   - `/iv show` / `/iv hide` - show or hide the label
   - `/iv refresh` - recompute now
   - `/iv options` - choose which consumable categories count, whether
-    profession tools count, which items to ignore, and whether sellable items
-    glow at vendors
-  - `/iv vendorglow` - turn the vendor highlight on or off
+    profession tools count, which items to ignore, whether sellable items are
+    marked at vendors, and whether auction prices show
 
 The total updates on every bag change (`BAG_UPDATE`), and only counts items a
 vendor would actually buy (sell price above zero), multiplied by stack count.
