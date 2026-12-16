@@ -1,93 +1,112 @@
 # Inventory Value
 
-A World of Warcraft addon for **WoW Forever** that adds up what the vendor
-would pay for the items in your bags and shows the total next to the money
-display in your bag window.
+A World of Warcraft addon for **WoW Forever** (Interface 16001). It adds up what
+a vendor would pay for the items in your bags, shows the total in your bag
+window, and helps you clear the junk when you visit a vendor.
+
+## Features
+
+- **Bag value total.** The vendor value of your sellable items shows inside the
+  footer bar of your bag window, opposite your money. Hover it for a summary:
+  sellable stacks, items with no vendor value, items left out, items still
+  loading.
+- **Reagent bag total.** The reagent bag has its own bar and its own total. It
+  follows the same rules and is not part of the main total.
+- **Vendor marks.** At a vendor, every item that counts gets a banker symbol and
+  a soft cyan glow inside its slot, so you can see what is worth selling.
+- **Auto-sell grey items.** When a vendor window opens, grey items are sold and
+  one chat line tells you how many and for how much. On by default.
+- **Auction prices (optional).** With TradeSkillMaster or Auctionator installed,
+  each bar can show a second total. Items worth at least twice their vendor
+  price at auction get the auctioneer symbol instead of the banker symbol.
+- **The math window.** `/iv table` lists the stacks behind the bag and reagent
+  totals, vendor and auction, largest first, so you can see where a number
+  comes from.
+- **Safe by default.** Consumables, profession tools, equipment set items and
+  ignored items are left out of the total and are never sold.
 
 ## Install
 
-Copy this folder to your client's addon directory:
+1. Download the latest release, or clone this repository.
+2. Put the folder in your client's addon directory. The folder must be named
+   `InventoryValue`, so the file `InventoryValue.toc` is directly inside it:
 
-```
-Interface/AddOns/InventoryValue/InventoryValue.toc
-Interface/AddOns/InventoryValue/Core.lua
-...
-```
+   ```
+   World of Warcraft/_forever_/Interface/AddOns/InventoryValue/InventoryValue.toc
+   ```
 
-Enable **Inventory Value** on the addon list, then reload the UI.
+3. Start the game, enable **Inventory Value** in the addon list, or type
+   `/reload` if the game is already running.
 
-## Use
+## Commands
 
-- Open your bags: the total vendor value appears inside the footer bar at the
-  bottom of the bag window, opposite your money.
-- While a vendor window is open, every bag item that counts toward the total
-  gets a small banker symbol on its top right corner and a soft cyan glow
-  inside its slot. Consumables you left out, and items with no vendor price,
-  get none. The marks go away when you close the vendor. `/iv options` turns them on or off.
-- When a vendor window opens, grey items are sold for you, in the main bags
-  and the reagent bag, and one chat line says how many and for how much. The
-  same items that stay out of the total stay in your bags: equipment set items,
-  ignored items, the always-ignored items and profession tools, and grey items
-  a vendor does not buy. It is on by default; `/iv options` turns it off.
-- Hover the total for a short summary (sellable stacks, items without vendor
-  value, consumables left out, items still loading).
-- Consumables (potions, elixirs, flasks, food, scrolls, ...) are left out of the
-  total by default, since they are meant to be used, not sold. Click the total
-  (or run `/iv options`) to tick the consumable categories you do want counted.
-- Profession tools (Mining Pick, Skinning Knife, Blacksmith Hammer, Arclight
-  Spanner, Gyromatic Micro-Adjustor, Fishing Pole, Strong Fishing Pole, Big
-  Iron Fishing Pole) are also left out. Tick "Count profession tools" in
-  `/iv options` to count them. The list is by item ID, so other tools need
-  their ID added in `Exclusions.lua`.
-- Items in an equipment set are always left out. They get no mark at a vendor.
-- Auction prices are off by default. Tick "Show auction prices" in
-  `/iv options` if you have TradeSkillMaster or Auctionator. Each bar then shows
-  a second total (TSM uses the minimum buyout). Soulbound items never count, and
-  items you leave out stay out. At a vendor, an item worth at least twice its
-  vendor price at auction shows the auctioneer symbol in place of the banker symbol.
-- The reagent bag has its own total, in a bar at the bottom of its window. It follows
-  the same rules, and its items get the same vendor marks. The bar shows gold and
-  silver only, and its auction total shows only its largest unit, so the
-  numbers fit. The tooltip has the full amounts. It is not part of the total in
-  your main bags.
-- Auction values are estimates. The tooltips say so.
-- The Cozy Sleeping Bag and the Carrot on a Stick are always left out.
-- To ignore any other item, open `/iv options` and use the "Ignored items"
-  section: drop an item on the box, or shift-click an item (or type its item
-  ID) into the text box and press Enter. Each ignored item has a Remove button.
-  The list is shared by all your characters.
-- Commands:
-  - `/iv` - print the total, stack counts and your five most valuable stacks
-  - `/iv show` / `/iv hide` - show or hide the label
-  - `/iv refresh` - recompute now
-  - `/iv options` - choose which consumable categories count, whether
-    profession tools count, which items to ignore, whether sellable items are
-    marked at vendors, and whether auction prices show
+| Command | What it does |
+| --- | --- |
+| `/iv` | Print the total, the stack counts and your five most valuable stacks |
+| `/iv show` / `/iv hide` | Show or hide the bag bars |
+| `/iv refresh` | Calculate again now |
+| `/iv options` | Open the options window (you can also click a bar) |
+| `/iv table` | Open a window that shows the math: the stacks behind each total |
 
-The total updates on every bag change (`BAG_UPDATE`), and only counts items a
-vendor would actually buy (sell price above zero), multiplied by stack count.
+## Options
 
-## Tests
+Open `/iv options` to change:
 
-The addon logic runs without the game against stubbed APIs:
+- **Mark sellable items at vendors.** The banker or auctioneer symbol and the
+  glow at a vendor window.
+- **Sell grey items when a vendor opens.** On by default.
+- **Count profession tools.** Off by default.
+- **Show auction prices.** Off by default. Pick the source: TradeSkillMaster
+  (minimum buyout) or Auctionator.
+- **Consumable categories.** Potions, elixirs, flasks, food, scrolls and so on
+  are left out of the total because they are meant to be used. Tick a category
+  to count it.
+- **Ignored items.** Drop an item on the box, or shift-click an item (or type its
+  item ID) into the text box and press Enter. Each ignored item has a Remove
+  button. The list is shared by all your characters.
+
+## What counts
+
+An item counts toward the total, and may be sold, when a vendor buys it
+(sell price above zero) and nothing below keeps it out:
+
+- it is in one of your equipment sets
+- it is on your ignore list
+- it is always ignored (the Cozy Sleeping Bag and the Carrot on a Stick)
+- it is a profession tool and "Count profession tools" is off (Mining Pick,
+  Skinning Knife, Blacksmith Hammer, Arclight Spanner, Gyromatic Micro-Adjustor,
+  and the fishing poles). Other tools need their item ID added in
+  `Exclusions.lua`.
+- it is a consumable and its category is not ticked
+
+The auction total follows the same rules, and soulbound items never count in it.
+Auction values are estimates.
+
+## Reagent bar numbers
+
+The reagent bar is narrow. It shows gold and silver only, and its auction total
+shows only the largest unit. The tooltip has the full amounts.
+
+## Development
+
+The addon logic runs without the game, against stubbed game APIs. From this
+folder:
 
 ```
 lua tests/run.lua
 ```
 
-(Run from this folder.) Without a Lua interpreter, the same tests run through
-fengari with Node:
+With no Lua interpreter, the same tests run through [fengari](https://github.com/fengari-lua/fengari)
+with Node. Install it with `npm install fengari`, then:
 
 ```
-NODE_PATH=../ClassBuff/node_modules node tests/run.js
+NODE_PATH=./node_modules node tests/run.js
 ```
 
-## Client details
+The files load in the order listed in `InventoryValue.toc`; each file adds one
+module to the shared `InventoryValue` table. Notes for those who work on it:
 
-- `## Interface: 16001` is confirmed on WoW Forever
-  (`/dump select(4, GetBuildInfo())` prints `16001`).
-- The label attaches to `ContainerFrameCombinedBagsMoneyFrame` /
-  `ContainerFrame1MoneyFrame` (or a `MoneyFrame` child of those bag frames).
-  If your bag window uses different frame names, `/iv` will still work, but the
-  label will not appear and a message will say so.
-- Bag ids 0-4 are the backpack and the four equipped bag slots.
+- The client has no global `GetItemInfo`; the addon uses `C_Item.GetItemInfo`.
+- Bag ids 0 to 4 are the backpack and the four bag slots; 5 is the reagent bag.
+- The label attaches to the bag window's money frame. If your bag window uses
+  other frame names, `/iv` still works, but the bar does not appear.
