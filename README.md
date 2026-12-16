@@ -47,7 +47,10 @@ Enable **Inventory Value** on the addon list, then reload the UI.
   vendor price at auction shows the auctioneer symbol in place of the banker symbol.
 - The reagent bag has its own total, in a bar at the bottom of its window. It follows
   the same rules, and its items get the same vendor marks. The bar shows gold and
-  silver only, so the numbers fit. It is not part of the total in your main bags.
+  silver only, and its auction total shows only its largest unit, so the
+  numbers fit. The tooltip has the full amounts. It is not part of the total in
+  your main bags.
+- Auction values are estimates. The tooltips say so.
 - The Cozy Sleeping Bag and the Carrot on a Stick are always left out.
 - To ignore any other item, open `/iv options` and use the "Ignored items"
   section: drop an item on the box, or shift-click an item (or type its item

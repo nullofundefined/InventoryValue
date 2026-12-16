@@ -84,3 +84,16 @@ function Money:FormatWithIconsNoCopper(copperAmount)
     parts[#parts + 1] = silver .. SILVER_ICON
     return table.concat(parts, " ")
 end
+
+-- For the tightest places: only the largest unit that is not zero, with the rest
+-- cut off (not rounded): 15460 -> "1g", 5460 -> "54s", 40 -> "40c".
+function Money:FormatLargestUnitWithIcons(copperAmount)
+    local gold, silver, copper = self:ToParts(copperAmount)
+    if gold > 0 then
+        return self:FormatNumber(gold) .. GOLD_ICON
+    end
+    if silver > 0 then
+        return silver .. SILVER_ICON
+    end
+    return copper .. COPPER_ICON
+end
