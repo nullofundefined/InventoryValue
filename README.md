@@ -110,3 +110,7 @@ module to the shared `InventoryValue` table. Notes for those who work on it:
 - Bag ids 0 to 4 are the backpack and the four bag slots; 5 is the reagent bag.
 - The label attaches to the bag window's money frame. If your bag window uses
   other frame names, `/iv` still works, but the bar does not appear.
+
+## License
+
+MIT. See `LICENSE`.
