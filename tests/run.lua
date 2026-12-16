@@ -1593,7 +1593,7 @@ check("both bars and /iv show the auction total when the option is on", function
 end)
 
 -- ---------------------------------------------------------------------------
--- Reasons, rows and the dev math window (the separate InventoryValueDebug addon)
+-- Reasons, rows and the math window (/iv table)
 -- ---------------------------------------------------------------------------
 
 check("the removed glow leaves no setting or command behind", function()
@@ -1603,10 +1603,6 @@ check("the removed glow leaves no setting or command behind", function()
     SlashCmdList["INVENTORYVALUE"]("vendorglow")
     expectEqual(chatLines[firstLine]:find("usage", 1, true) ~= nil, true, "usage line")
     expectEqual(chatLines[firstLine]:find("vendorglow", 1, true), nil, "usage text")
-end)
-
-check("the addon table is shared with dev addons", function()
-    expectEqual(InventoryValueAddon, InventoryValue, "global addon table")
 end)
 
 check("every exclusion has a reason", function()
@@ -1665,36 +1661,15 @@ check("without auction prices the rows have no auction status", function()
     expectEqual(scan.rows[1].auctionStatus, nil, "auction status")
 end)
 
-check("a dev addon can add a slash subcommand", function()
-    local receivedInput = nil
-    InventoryValue.Commands:Register("probe", function(input) receivedInput = input end)
-    SlashCmdList["INVENTORYVALUE"]("probe extra words")
-    expectEqual(receivedInput, "extra words", "text after the subcommand")
-end)
-
-check("/iv debug prints the usage while the dev addon is not loaded", function()
+check("the old /iv debug command is gone and prints the usage", function()
     local firstLine = #chatLines + 1
     SlashCmdList["INVENTORYVALUE"]("debug")
     expectEqual(chatLines[firstLine]:find("usage", 1, true) ~= nil, true, "usage line")
-end)
-
-local devNamespace = nil
-
-check("the dev addon loads against the shared addon table", function()
-    local tocContents = readAddonFile("../InventoryValueDebug/InventoryValueDebug.toc")
-    devNamespace = {}
-    for line in tocContents:gmatch("[^\r\n]+") do
-        line = line:gsub("%s+$", "")
-        if line ~= "" and not line:match("^#") then
-            local chunk = assert(loadString(readAddonFile("../InventoryValueDebug/" .. line), "@" .. line))
-            chunk("InventoryValueDebug", devNamespace)
-        end
-    end
-    expectEqual(devNamespace.MathWindow ~= nil, true, "math window module")
+    expectEqual(chatLines[firstLine]:find("table", 1, true) ~= nil, true, "usage names /iv table")
 end)
 
 check("the counted rows of one table are listed largest first and added up", function()
-    local listCountedRows = devNamespace.MathWindow.ListCountedRows
+    local listCountedRows = InventoryValue.MathWindow.ListCountedRows
     local rows = {
         { bagId = 0, slotIndex = 1, name = "Linen Cloth", count = 20, vendorUnitCopper = 5, vendorStatus = "counted" },
         { bagId = 0, slotIndex = 2, name = "Healing Potion", count = 3, vendorUnitCopper = 300, vendorStatus = "left out" },
@@ -1713,12 +1688,12 @@ check("the counted rows of one table are listed largest first and added up", fun
 end)
 
 check("a total that differs from the bag bar is called out", function()
-    local formatTotal = devNamespace.MathWindow.FormatTotal
+    local formatTotal = InventoryValue.MathWindow.FormatTotal
     expectEqual(formatTotal(50100, 50100), "Total: 5g 1s", "matching total")
     expectEqual(formatTotal(50100, 40000), "Total: 5g 1s (the bag bar shows 4g)", "different total")
 end)
 
-check("/iv debug opens a window with a table for each total, paged together", function()
+check("/iv table opens a window with a table for each total, paged together", function()
     local savedBag = bags[0]
     createBag(0, 17)
     for slotIndex = 1, 17 do
@@ -1736,7 +1711,7 @@ check("/iv debug opens a window with a table for each total, paged together", fu
     end
     UIParent = {}
     UISpecialFrames = {}
-    SlashCmdList["INVENTORYVALUE"]("debug")
+    SlashCmdList["INVENTORYVALUE"]("table")
     CreateFrame = originalCreateFrame
 
     local nextButton, previousButton
@@ -1755,7 +1730,7 @@ check("/iv debug opens a window with a table for each total, paged together", fu
         return shownCount
     end
 
-    local tables = devNamespace.MathWindow.tables
+    local tables = InventoryValue.MathWindow.tables
     local scan = InventoryValue.Valuation:ScanBags()
     local reagentScan = InventoryValue.Valuation:ScanReagentBag()
     local money = InventoryValue.Money
@@ -1797,8 +1772,8 @@ end)
 check("the auction table lists what counts at auction", function()
     installAuctionAddons({ [SWORD_LINK] = 90000 }, {})
     InventoryValue.AuctionPrices:SetEnabled(true)
-    devNamespace.MathWindow:Refresh()
-    local tables = devNamespace.MathWindow.tables
+    InventoryValue.MathWindow:Refresh()
+    local tables = InventoryValue.MathWindow.tables
     local scan = InventoryValue.Valuation:ScanBags()
     local firstText = tables.bag.auction.itemLines[1].text
     local totalText = tables.bag.auction.totalLine.text

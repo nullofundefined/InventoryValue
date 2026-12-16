@@ -1,5 +1,5 @@
 // Runs tests/run.lua under fengari for machines without a Lua interpreter:
-//   NODE_PATH=../ClassBuff/node_modules node tests/run.js   (from the addon folder)
+//   NODE_PATH=./node_modules node tests/run.js   (from the addon folder, after npm install fengari)
 // Provides ReadAddonFile to Lua, which fengari's io library cannot do itself.
 const fs = require("fs");
 const path = require("path");

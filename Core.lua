@@ -2,10 +2,6 @@ local addonName, InventoryValue = ...
 
 InventoryValue.name = addonName
 
--- Other addons from the same author (the dev tools) reach this addon through
--- this one global.
-InventoryValueAddon = InventoryValue
-
 -- Event bus: modules register handlers by event name, so any number of modules
 -- can react to the same event without knowing about each other.
 local eventFrame = CreateFrame("Frame")

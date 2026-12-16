@@ -59,19 +59,16 @@ local subcommands = {
     hide = function()
         setLabelVisible(false)
     end,
+    table = function()
+        InventoryValue.MathWindow:Open()
+    end,
 }
 
--- Lets another addon add a subcommand. It does not appear in the usage text.
--- The handler gets the text after the subcommand's name.
-function Commands:Register(subcommandName, handler)
-    subcommands[subcommandName] = handler
-end
-
-local USAGE = "usage: /iv [show | hide | refresh | options]"
+local USAGE = "usage: /iv [show | hide | refresh | options | table]"
 
 SLASH_INVENTORYVALUE1 = "/iv"
 SlashCmdList["INVENTORYVALUE"] = function(input)
-    local subcommandName, remainingText = input:match("^%s*(%S*)%s*(.*)$")
+    local subcommandName = input:match("^%s*(%S*)")
     if subcommandName == "" then
         printSummary()
         return
@@ -81,5 +78,5 @@ SlashCmdList["INVENTORYVALUE"] = function(input)
         printLine(USAGE)
         return
     end
-    subcommand(remainingText)
+    subcommand()
 end

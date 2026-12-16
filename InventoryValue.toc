@@ -24,3 +24,4 @@ IgnoreList.lua
 Options.lua
 UI.lua
 Commands.lua
+MathWindow.lua
