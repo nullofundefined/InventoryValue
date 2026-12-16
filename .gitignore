@@ -1,0 +1,17 @@
+# Release packages are built from the folder, not stored in it
+*.zip
+
+# Node packages used to run the tests without a Lua interpreter
+node_modules/
+package-lock.json
+
+# Editors and tools
+.vscode/
+.idea/
+*.swp
+.claude/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
