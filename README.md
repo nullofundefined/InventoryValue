@@ -19,6 +19,7 @@ window, and helps you clear the junk when you visit a vendor.
 - **Auction prices (optional).** With TradeSkillMaster or Auctionator installed,
   each bar can show a second total. Items worth at least twice their vendor
   price at auction get the auctioneer symbol instead of the banker symbol.
+  Items a vendor will not buy get no mark.
 - **The math window.** `/iv table` lists the stacks behind the bag and reagent
   totals, vendor and auction, largest first, so you can see where a number
   comes from.

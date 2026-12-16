@@ -1516,7 +1516,7 @@ check("at a vendor, items worth twice as much at auction get the auction icon", 
     for slotIndex = 1, 4 do
         local itemButton = buttonsBySlot["0:" .. slotIndex]
         local icon = itemButton:GetShownIcon()
-        seen[slotIndex] = { icon = icon and icon.texturePath }
+        seen[slotIndex] = { icon = icon and icon.texturePath, glowCount = #itemButton:GetShownGlowStrips() }
     end
     fireEvent("MERCHANT_CLOSED")
     removeAuctionAddons()
@@ -1525,9 +1525,22 @@ check("at a vendor, items worth twice as much at auction get the auction icon", 
 
     expectEqual(seen[1].icon, AUCTION_ICON, "twice the vendor price")
     expectEqual(seen[2].icon, VENDOR_ICON, "less than twice")
-    expectEqual(seen[3].icon, AUCTION_ICON, "no vendor price")
-    expectEqual(seen[3].icon, AUCTION_ICON, "auction symbol without a vendor price")
+    expectEqual(seen[3].icon, nil, "no icon without a vendor price")
+    expectEqual(seen[3].glowCount, 0, "no glow without a vendor price")
     expectEqual(seen[4].icon, VENDOR_ICON, "no auction price")
+end)
+
+check("a stack the vendor will not buy gets no mark, with auction prices on or off", function()
+    local scanWithoutAuction = scanBagWith({ { ORE_LINK, 1 } })
+    installAuctionAddons({ [ORE_LINK] = 700 }, {})
+    InventoryValue.AuctionPrices:SetEnabled(true)
+    local scanWithAuction = scanBagWith({ { ORE_LINK, 1 } })
+    InventoryValue.AuctionPrices:SetEnabled(false)
+    removeAuctionAddons()
+
+    expectEqual(#scanWithoutAuction.marks, 0, "marks without auction prices")
+    expectEqual(#scanWithAuction.marks, 0, "marks with auction prices")
+    expectEqual(scanWithAuction.auctionCopper, 700, "the auction total still counts it")
 end)
 
 local function hoverText(bar)

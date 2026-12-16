@@ -113,9 +113,6 @@ local function scanBagList(bagIds)
                     if unitCopper == 0 then
                         row.vendorStatus = "no vendor price"
                         scan.noVendorValueCount = scan.noVendorValueCount + 1
-                        if auctionUnitCopper ~= nil then
-                            addMark(scan, bagId, slotIndex, "auction")
-                        end
                     elseif exclusionReason ~= nil then
                         row.vendorStatus = "left out"
                         scan.excludedCount = scan.excludedCount + 1

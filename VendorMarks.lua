@@ -2,7 +2,8 @@ local _, InventoryValue = ...
 
 -- While a vendor window is open, marks the bag slots the scans ask for with a
 -- small icon: the vendor icon on items the vendor total counts, and the auction
--- symbol on items worth much more at the auction house. The player can turn the
+-- symbol on those items when they are worth much more at the auction house.
+-- Items the vendor will not buy get no mark. The player can turn the
 -- marks off.
 local VendorMarks = {}
 InventoryValue.VendorMarks = VendorMarks
