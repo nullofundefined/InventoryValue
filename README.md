@@ -46,8 +46,8 @@ Enable **Inventory Value** on the addon list, then reload the UI.
   items you leave out stay out. At a vendor, an item worth at least twice its
   vendor price at auction shows the auctioneer symbol in place of the banker symbol.
 - The reagent bag has its own total, in a bar at the bottom of its window. It follows
-  the same rules, and its items get the same vendor marks. It is not part of the
-  total in your main bags.
+  the same rules, and its items get the same vendor marks. The bar shows gold and
+  silver only, so the numbers fit. It is not part of the total in your main bags.
 - The Cozy Sleeping Bag and the Carrot on a Stick are always left out.
 - To ignore any other item, open `/iv options` and use the "Ignored items"
   section: drop an item on the box, or shift-click an item (or type its item

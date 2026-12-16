@@ -71,3 +71,16 @@ function Money:FormatWithIcons(copperAmount)
     end
     return table.concat(parts, " ")
 end
+
+-- For tight places: gold and silver only, with the copper cut off (not
+-- rounded). Silver always shows, so the result is never empty:
+-- 15460 -> "1g 54s", 7 -> "0s".
+function Money:FormatWithIconsNoCopper(copperAmount)
+    local gold, silver = self:ToParts(copperAmount)
+    local parts = {}
+    if gold > 0 then
+        parts[#parts + 1] = self:FormatNumber(gold) .. GOLD_ICON
+    end
+    parts[#parts + 1] = silver .. SILVER_ICON
+    return table.concat(parts, " ")
+end

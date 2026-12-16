@@ -63,10 +63,14 @@ local function createValueButton(containerFrame, moneyFrame)
     return button
 end
 
+-- The auction symbol, with a space after it, to put in front of an auction total.
+function UI:GetAuctionSymbol()
+    return "|T" .. InventoryValue.Highlight.ICON_TEXTURES.auction .. ":12:12:0:0|t "
+end
+
 -- The auction total with the auction symbol in front of it.
 function UI:FormatAuctionTotal(copper)
-    return "|T" .. InventoryValue.Highlight.ICON_TEXTURES.auction .. ":12:12:0:0|t "
-        .. InventoryValue.Money:FormatWithIcons(copper)
+    return self:GetAuctionSymbol() .. InventoryValue.Money:FormatWithIcons(copper)
 end
 
 local function addAuctionLines(scan)

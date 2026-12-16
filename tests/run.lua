@@ -354,6 +354,18 @@ check("money splits into gold, silver and copper", function()
     expectEqual(copper, 67, "copper")
 end)
 
+check("money without copper cuts the copper off and always shows silver", function()
+    local money = InventoryValue.Money
+    local goldIcon = "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:0:0|t"
+    local silverIcon = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:0:0|t"
+    expectEqual(money:FormatWithIconsNoCopper(15460), "1" .. goldIcon .. " 54" .. silverIcon, "gold and silver, copper cut off")
+    expectEqual(money:FormatWithIconsNoCopper(500), "5" .. silverIcon, "silver only")
+    expectEqual(money:FormatWithIconsNoCopper(7), "0" .. silverIcon, "below one silver")
+    expectEqual(money:FormatWithIconsNoCopper(120000), "12" .. goldIcon .. " 0" .. silverIcon, "gold with no silver")
+    expectEqual(money:FormatWithIconsNoCopper(12345600), "1,234" .. goldIcon .. " 56" .. silverIcon, "thousands")
+    expectEqual(money:FormatWithIconsNoCopper(15460):find("CopperIcon", 1, true), nil, "no copper picture")
+end)
+
 check("money rejects negative amounts", function()
     expectError(function()
         InventoryValue.Money:ToParts(-1)
@@ -1283,6 +1295,22 @@ check("reagent bag items have their own total, with the same exclusions", functi
     expectEqual(reagentScan.excludedCount, 1, "excluded reagent stacks")
 end)
 
+check("the reagent bar shows gold and silver only while the main bar keeps copper", function()
+    ContainerFrame6 = reagentWindow
+    putItem(5, 3, LINEN_CLOTH_LINK, 7)
+    InventoryValue.UI:Refresh()
+    local reagentScan = InventoryValue.Valuation:ScanReagentBag()
+    local reagentText = findReagentBar().label.text
+    local mainText = createdFontStrings[1].text
+    bags[5].slots[3] = nil
+    InventoryValue.UI:Refresh()
+
+    expectEqual(reagentScan.totalCopper % 100 > 0, true, "the reagent total has copper")
+    expectEqual(reagentText, InventoryValue.Money:FormatWithIconsNoCopper(reagentScan.totalCopper), "reagent text")
+    expectEqual(reagentText:find("CopperIcon", 1, true), nil, "no copper in the reagent bar")
+    expectEqual(mainText:find("CopperIcon", 1, true) ~= nil, true, "copper in the main bar")
+end)
+
 check("the reagent bag window gets a bar with its own value", function()
     ContainerFrame6 = reagentWindow
     fireEvent("BAG_UPDATE", 5)
@@ -1291,7 +1319,7 @@ check("the reagent bag window gets a bar with its own value", function()
     local bar = findReagentBar()
     expectEqual(bar ~= nil, true, "bar created")
     expectEqual(bar.hidden, false, "bar shown")
-    expectEqual(bar.label.text, InventoryValue.Money:FormatWithIcons(50000), "bar text")
+    expectEqual(bar.label.text, InventoryValue.Money:FormatWithIconsNoCopper(50000), "bar text")
     expectEqual(bar.textures[1].atlasName, "common-coinbox-left", "left art")
 end)
 
@@ -1502,7 +1530,7 @@ check("both bars and /iv show the auction total when the option is on", function
     expectEqual(mainText, money:FormatWithIcons(mainScan.totalCopper) .. "   |T" .. AUCTION_ICON
         .. ":12:12:0:0|t " .. money:FormatWithIcons(mainScan.auctionCopper), "main bar")
     expectEqual(reagentText, "|T" .. AUCTION_ICON .. ":12:12:0:0|t "
-        .. money:FormatWithIcons(reagentScan.auctionCopper), "reagent bar")
+        .. money:FormatWithIconsNoCopper(reagentScan.auctionCopper), "reagent bar")
     expectEqual(foundAuctionLine, true, "chat line")
     expectEqual(createdFontStrings[1].text, money:FormatWithIcons(mainScan.totalCopper), "main bar when off")
     expectEqual(reagentBar.auctionLabel.text, "", "reagent bar when off")

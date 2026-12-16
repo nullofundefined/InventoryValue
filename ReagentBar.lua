@@ -95,10 +95,12 @@ end
 -- bag and is hidden on any other window that had it before.
 function ReagentBar:Update(scan)
     lastScan = scan
-    local labelText = InventoryValue.Money:FormatWithIcons(scan.totalCopper)
+    -- The bar is narrow, so both totals leave out the copper.
+    local labelText = InventoryValue.Money:FormatWithIconsNoCopper(scan.totalCopper)
     local auctionText = ""
     if scan.auctionCopper ~= nil then
-        auctionText = InventoryValue.UI:FormatAuctionTotal(scan.auctionCopper)
+        auctionText = InventoryValue.UI:GetAuctionSymbol()
+            .. InventoryValue.Money:FormatWithIconsNoCopper(scan.auctionCopper)
     end
 
     for frameIndex = 1, NUM_CONTAINER_FRAMES do
