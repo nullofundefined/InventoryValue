@@ -1689,10 +1689,10 @@ check("the counted rows of one table are listed largest first and added up", fun
     expectEqual(listing.totalCopper, 50100, "total of the listed rows")
 end)
 
-check("a total that differs from the bag bar is called out", function()
+check("a total that differs from the bar is called out", function()
     local formatTotal = InventoryValue.MathWindow.FormatTotal
     expectEqual(formatTotal(50100, 50100), "Total: 5g 1s", "matching total")
-    expectEqual(formatTotal(50100, 40000), "Total: 5g 1s (the bag bar shows 4g)", "different total")
+    expectEqual(formatTotal(50100, 40000), "Total: 5g 1s (the bar shows 4g)", "different total")
 end)
 
 check("/iv table opens a window with a table for each total, paged together", function()
@@ -1785,6 +1785,58 @@ check("the auction table lists what counts at auction", function()
     expectEqual(firstText:find(" x%d+$") ~= nil, true, "an item line")
     expectEqual(valueText, InventoryValue.Money:FormatShort(90000 * tonumber(firstText:match(" x(%d+)$"))), "stack value")
     expectEqual(totalText, "Total: " .. InventoryValue.Money:FormatShort(scan.auctionCopper), "auction total")
+end)
+
+local function findLastButton(buttonText)
+    local matches = findButtons(buttonText)
+    return matches[#matches]
+end
+
+check("the math window has a Bags tab and a Bank tab", function()
+    local tables = InventoryValue.MathWindow.tables
+    local bagsTab, bankTab = findLastButton("Bags"), findLastButton("Bank")
+    local bagsShownFirst = tables.contents.bags.shown and not tables.contents.bank.shown
+
+    bankTab.scripts["OnClick"](bankTab)
+    local closedNote = tables.bank.vendor.itemLines[1].text
+    local closedTotal = tables.bank.vendor.totalLine.text
+    local bankShown = tables.contents.bank.shown and not tables.contents.bags.shown
+    local bankTabEnabled, bagsTabEnabled = bankTab.enabled, bagsTab.enabled
+
+    createBag(6, 48)
+    for slotIndex = 1, 20 do
+        putItem(6, slotIndex, SWORD_LINK, 1)
+    end
+    fireEvent("BANKFRAME_OPENED")
+    InventoryValue.MathWindow:Refresh()
+    local title = tables.bank.title.text
+    local openTotal = tables.bank.vendor.totalLine.text
+    local pageText = tables.pageText.text
+    local nextButton = findLastButton("Next")
+    nextButton.scripts["OnClick"](nextButton)
+    local secondBankPage = tables.pageText.text
+
+    bagsTab.scripts["OnClick"](bagsTab)
+    local bagsPage = tables.pageText.text
+    bankTab.scripts["OnClick"](bankTab)
+    local keptBankPage = tables.pageText.text
+    bagsTab.scripts["OnClick"](bagsTab)
+
+    fireEvent("BANKFRAME_CLOSED")
+    bags[6] = nil
+
+    expectEqual(bagsShownFirst, true, "opens on Bags")
+    expectEqual(closedNote, "Open the bank to see this", "closed note")
+    expectEqual(closedTotal, "Total: -", "closed total")
+    expectEqual(bankShown, true, "bank content shown")
+    expectEqual(bankTabEnabled, false, "active tab disabled")
+    expectEqual(bagsTabEnabled, true, "other tab enabled")
+    expectEqual(title, "BANK", "panel title")
+    expectEqual(openTotal, "Total: " .. InventoryValue.Money:FormatShort(20 * 50000), "bank total")
+    expectEqual(pageText, "Page 1 of 2", "bank pages")
+    expectEqual(secondBankPage, "Page 2 of 2", "next bank page")
+    expectEqual(bagsPage:sub(1, 6), "Page 1", "the bags tab keeps its page")
+    expectEqual(keptBankPage, "Page 2 of 2", "the bank tab keeps its page")
 end)
 
 check("both windows use the title text of the window template", function()

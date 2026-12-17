@@ -23,9 +23,9 @@ window, and helps you clear the junk when you visit a vendor.
   each bar can show a second total. Items worth at least twice their vendor
   price at auction get the auctioneer symbol instead of the banker symbol.
   Items a vendor will not buy get no mark.
-- **The math window.** `/iv table` lists the stacks behind the bag and reagent
-  totals, vendor and auction, largest first, so you can see where a number
-  comes from.
+- **The math window.** `/iv table` lists the stacks behind the totals, vendor and
+  auction, largest first, so you can see where a number comes from. It has a
+  Bags tab (bags and reagent bag) and a Bank tab.
 - **Safe by default.** Consumables, profession tools, equipment set items and
   ignored items are left out of the total and are never sold.
 
