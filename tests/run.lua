@@ -221,6 +221,9 @@ function ChatEdit_InsertLink()
 end
 
 Enum = { ItemClass = { Consumable = 0 }, BagIndex = { ReagentBag = 5 } }
+for tabNumber = 1, 9 do
+    Enum.BagIndex["CharacterBankTab_" .. tabNumber] = 5 + tabNumber
+end
 
 local consumableSubclassNames = {
     [0] = "Explosives", [1] = "Potions", [2] = "Elixirs", [3] = "Flasks", [4] = "Scrolls",
@@ -1805,6 +1808,95 @@ check("hide command hides the label", function()
         end
     end
     expectEqual(checkedButtons, 3, "checked buttons")
+end)
+
+-- ---------------------------------------------------------------------------
+-- The bank
+-- ---------------------------------------------------------------------------
+
+-- Fills the bank for one test: a sword and a potion in the first tab, cloth in
+-- the second. Returns a function that empties it again.
+local function fillBank()
+    createBag(6, 48)
+    putItem(6, 1, SWORD_LINK, 1)
+    putItem(6, 2, POTION_LINK, 5)
+    createBag(7, 12)
+    putItem(7, 1, LINEN_CLOTH_LINK, 20)
+    return function()
+        bags[6] = nil
+        bags[7] = nil
+    end
+end
+
+local function findBankBar()
+    for _, frame in ipairs(createdFrames) do
+        if frame.bankLabel ~= nil then
+            return frame
+        end
+    end
+    return nil
+end
+
+check("the bank scan covers every bank tab and nothing else", function()
+    local emptyBank = fillBank()
+    local scan = InventoryValue.Valuation:ScanBank()
+    emptyBank()
+    expectEqual(scan.totalCopper, 50020, "sword and cloth")
+    expectEqual(#scan.rows, 3, "bank stacks only")
+    expectEqual(scan.excludedCount, 1, "the potion is left out")
+end)
+
+check("the bank window shows the bank total while the bank is open", function()
+    local emptyBank = fillBank()
+    BankPanel = createStubFrame("BankPanel")
+    BankPanel.MoneyFrame = createStubFrame(nil)
+    fireEvent("BANKFRAME_OPENED")
+    local bar = findBankBar()
+    local openText = bar.bankLabel.text
+    local tooltip = hoverText(bar)
+
+    putItem(7, 2, SWORD_LINK, 1)
+    fireEvent("BAG_UPDATE", 7)
+    flushTimers()
+    local changedText = bar.bankLabel.text
+
+    installAuctionAddons({ [SWORD_LINK] = 90000 }, {})
+    InventoryValue.AuctionPrices:SetEnabled(true)
+    InventoryValue.UI:Refresh()
+    local auctionText = bar.bankLabel.text
+    removeAuctionAddons()
+
+    SlashCmdList["INVENTORYVALUE"]("hide")
+    local isHidden = bar.hidden
+    SlashCmdList["INVENTORYVALUE"]("show")
+    local isShownAgain = not bar.hidden
+
+    fireEvent("BANKFRAME_CLOSED")
+    local isOpenAfterClose = InventoryValue.BankBar:IsBankOpen()
+    emptyBank()
+    InventoryValue.UI:Refresh()
+
+    local money = InventoryValue.Money
+    expectEqual(openText, money:FormatWithIcons(50020), "on open")
+    expectEqual(tooltip:find("Bank vendor value", 1, true), 1, "tooltip title")
+    expectEqual(changedText, money:FormatWithIcons(100020), "after a change")
+    expectEqual(auctionText, money:FormatWithIcons(100020) .. "   "
+        .. InventoryValue.UI:FormatAuctionTotal(180000), "with auction prices")
+    expectEqual(isHidden, true, "/iv hide")
+    expectEqual(isShownAgain, true, "/iv show")
+    expectEqual(isOpenAfterClose, false, "closed")
+end)
+
+check("auto-sell leaves the bank alone", function()
+    createBag(6, 4)
+    local bankGreyLink = "|cff9d9d9d|Hitem:3010::::::::|h[Grey In Bank]|h|r"
+    defineItem(bankGreyLink, "Grey In Bank", 10, nil, nil, POOR_QUALITY)
+    putItem(6, 1, bankGreyLink, 1)
+    local stacks = InventoryValue.Valuation:ListSellableGreyStacks()
+    bags[6] = nil
+    for _, stack in ipairs(stacks) do
+        expectEqual(stack.bagId ~= 6, true, "no bank stack")
+    end
 end)
 
 -- ---------------------------------------------------------------------------

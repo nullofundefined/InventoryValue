@@ -10,6 +10,18 @@ end
 
 Valuation.REAGENT_BAG_ID = Enum.BagIndex.ReagentBag
 
+-- The bank is made of the character bank tabs the client lists. A tab the
+-- player does not have holds no slots.
+local BANK_TAB_COUNT = 9
+local BANK_BAG_IDS = {}
+for tabNumber = 1, BANK_TAB_COUNT do
+    local bankBagId = Enum.BagIndex["CharacterBankTab_" .. tabNumber]
+    if type(bankBagId) ~= "number" then
+        error("InventoryValue: this client does not define Enum.BagIndex.CharacterBankTab_" .. tabNumber)
+    end
+    BANK_BAG_IDS[tabNumber] = bankBagId
+end
+
 -- An item is worth listing at the auction house when it can get at least this
 -- many times the vendor price.
 local CLEARLY_MORE_FACTOR = 2
@@ -152,6 +164,11 @@ end
 
 function Valuation:ScanReagentBag()
     return scanBagList(REAGENT_BAG_IDS)
+end
+
+-- The whole bank. The client has its contents while the bank is open.
+function Valuation:ScanBank()
+    return scanBagList(BANK_BAG_IDS)
 end
 
 -- The grey stacks in every bag that a vendor buys and that no exclusion keeps:

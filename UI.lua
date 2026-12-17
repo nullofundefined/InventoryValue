@@ -142,6 +142,10 @@ function UI:Refresh()
     local reagentScan = InventoryValue.Valuation:ScanReagentBag()
     InventoryValue.ReagentBar:Update(reagentScan)
 
+    if InventoryValue.BankBar:IsBankOpen() then
+        InventoryValue.BankBar:Update(InventoryValue.Valuation:ScanBank())
+    end
+
     local marks = {}
     for _, bagScan in ipairs({ scan, reagentScan }) do
         for _, mark in ipairs(bagScan.marks) do

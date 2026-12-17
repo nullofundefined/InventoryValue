@@ -20,6 +20,7 @@ VendorMarks.lua
 AutoSell.lua
 BagWindowRoom.lua
 ReagentBar.lua
+BankBar.lua
 IgnoreList.lua
 Options.lua
 UI.lua

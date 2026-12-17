@@ -12,6 +12,9 @@ window, and helps you clear the junk when you visit a vendor.
   loading.
 - **Reagent bag total.** The reagent bag has its own bar and its own total. It
   follows the same rules and is not part of the main total.
+- **Bank total.** While the bank is open, the value of the whole bank shows left
+  of the bank's money bar, with the same rules and tooltip. Auto-sell never
+  touches the bank.
 - **Vendor marks.** At a vendor, every item that counts gets a banker symbol and
   a soft cyan glow inside its slot, so you can see what is worth selling.
 - **Auto-sell grey items.** When a vendor window opens, grey items are sold and
