@@ -969,8 +969,8 @@ local function createStubItemButton(bagId, slotIndex)
         end
         return nil
     end
-    -- The inner glow: the shown cyan strips (the dark square has no red).
-    function itemButton:GetShownGlowStrips()
+    -- Shown colored pictures other than the dark square, which has no red.
+    function itemButton:GetShownColorStrips()
         local strips = {}
         for _, texture in ipairs(self.textures) do
             if texture.red ~= nil and texture.red > 0 and texture.shown then
@@ -1098,38 +1098,20 @@ check("each mark has a dark square under a larger icon, and both go away togethe
     expectEqual(iconAfterClose, nil, "icon after the vendor closes")
 end)
 
-check("a marked slot gets a cyan inner glow that fades inward, under the icon square", function()
+check("a marked slot gets the icon on its dark square and nothing else", function()
     local buttonsBySlot, restoreWindow = installStubBagWindow()
     fireEvent("MERCHANT_SHOW")
     local scan = InventoryValue.Valuation:ScanBags()
-    local markedKey = scan.items[1].bagId .. ":" .. scan.items[1].slotIndex
-    local strips = buttonsBySlot[markedKey]:GetShownGlowStrips()
-    local backing = buttonsBySlot[markedKey]:GetShownBacking()
-    local strongestAlpha, weakestAlpha = 0, 1
-    local allCyan, allUnderSquare = true, true
-    for _, strip in ipairs(strips) do
-        strongestAlpha = math.max(strongestAlpha, strip.alpha)
-        weakestAlpha = math.min(weakestAlpha, strip.alpha)
-        allCyan = allCyan and strip.red == 0.2 and strip.green == 0.9 and strip.blue == 1
-        allUnderSquare = allUnderSquare and strip.subLevel < backing.subLevel
-    end
-    local unmarkedStrips = 0
-    for slotKey, itemButton in pairs(buttonsBySlot) do
-        if slotKey ~= markedKey and #itemButton:GetShownGlowStrips() > 0 and itemButton:GetShownIcon() == nil then
-            unmarkedStrips = unmarkedStrips + 1
-        end
-    end
+    local markedButton = buttonsBySlot[scan.items[1].bagId .. ":" .. scan.items[1].slotIndex]
+    local hasIcon = markedButton:HasIcon()
+    local hasBacking = markedButton:GetShownBacking() ~= nil
+    local coloredCount = #markedButton:GetShownColorStrips()
     fireEvent("MERCHANT_CLOSED")
-    local stripsAfterClose = #buttonsBySlot[markedKey]:GetShownGlowStrips()
     restoreWindow()
 
-    expectEqual(#strips, 16, "four strips in each of four rings")
-    expectEqual(allCyan, true, "strip color")
-    expectEqual(allUnderSquare, true, "strips under the icon square")
-    expectEqual(strongestAlpha, 0.9, "outermost ring is the strongest")
-    expectEqual(weakestAlpha, 0.1, "innermost ring is the faintest")
-    expectEqual(unmarkedStrips, 0, "glow on slots without a mark")
-    expectEqual(stripsAfterClose, 0, "strips after the vendor closes")
+    expectEqual(hasIcon, true, "icon")
+    expectEqual(hasBacking, true, "dark square")
+    expectEqual(coloredCount, 0, "no colored highlight")
 end)
 
 check("the vendor marks can be turned off and on", function()
@@ -1506,7 +1488,7 @@ check("at a vendor, items worth twice as much at auction get the auction icon", 
     for slotIndex = 1, 4 do
         local itemButton = buttonsBySlot["0:" .. slotIndex]
         local icon = itemButton:GetShownIcon()
-        seen[slotIndex] = { icon = icon and icon.texturePath, glowCount = #itemButton:GetShownGlowStrips() }
+        seen[slotIndex] = { icon = icon and icon.texturePath }
     end
     fireEvent("MERCHANT_CLOSED")
     removeAuctionAddons()
@@ -1516,7 +1498,6 @@ check("at a vendor, items worth twice as much at auction get the auction icon", 
     expectEqual(seen[1].icon, AUCTION_ICON, "twice the vendor price")
     expectEqual(seen[2].icon, VENDOR_ICON, "less than twice")
     expectEqual(seen[3].icon, nil, "no icon without a vendor price")
-    expectEqual(seen[3].glowCount, 0, "no glow without a vendor price")
     expectEqual(seen[4].icon, VENDOR_ICON, "no auction price")
 end)
 

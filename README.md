@@ -15,8 +15,8 @@ window, and helps you clear the junk when you visit a vendor.
 - **Bank total.** While the bank is open, the value of the whole bank shows left
   of the bank's money bar, with the same rules and tooltip. Auto-sell never
   touches the bank.
-- **Vendor marks.** At a vendor, every item that counts gets a banker symbol and
-  a soft cyan glow inside its slot, so you can see what is worth selling.
+- **Vendor marks.** At a vendor, every item that counts gets a banker symbol in
+  the corner of its slot, so you can see what is worth selling.
 - **Auto-sell grey items.** When a vendor window opens, grey items are sold and
   one chat line tells you how many and for how much. On by default.
 - **Auction prices (optional).** With TradeSkillMaster or Auctionator installed,
@@ -56,8 +56,8 @@ window, and helps you clear the junk when you visit a vendor.
 
 Open `/iv options` to change:
 
-- **Mark sellable items at vendors.** The banker or auctioneer symbol and the
-  glow at a vendor window.
+- **Mark sellable items at vendors.** The banker or auctioneer symbol at a vendor
+  window.
 - **Sell grey items when a vendor opens.** On by default.
 - **Count profession tools.** Off by default.
 - **Show auction prices.** Off by default. Pick the source: TradeSkillMaster
