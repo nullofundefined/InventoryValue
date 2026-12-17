@@ -376,19 +376,6 @@ check("money without copper cuts the copper off and always shows silver", functi
     expectEqual(money:FormatWithIconsNoCopper(15460):find("CopperIcon", 1, true), nil, "no copper picture")
 end)
 
-check("money in the largest unit shows one unit only", function()
-    local money = InventoryValue.Money
-    local goldIcon = "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:0:0|t"
-    local silverIcon = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:0:0|t"
-    local copperIcon = "|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:0:0|t"
-    expectEqual(money:FormatLargestUnitWithIcons(15460), "1" .. goldIcon, "gold")
-    expectEqual(money:FormatLargestUnitWithIcons(5460), "54" .. silverIcon, "silver")
-    expectEqual(money:FormatLargestUnitWithIcons(40), "40" .. copperIcon, "copper")
-    expectEqual(money:FormatLargestUnitWithIcons(0), "0" .. copperIcon, "zero")
-    expectEqual(money:FormatLargestUnitWithIcons(12345600), "1,234" .. goldIcon, "thousands")
-    expectEqual(money:FormatLargestUnitWithIcons(120000), "12" .. goldIcon, "gold with no silver")
-end)
-
 check("money rejects negative amounts", function()
     expectError(function()
         InventoryValue.Money:ToParts(-1)
@@ -1548,7 +1535,7 @@ local function hoverText(bar)
     return GameTooltip:GetText()
 end
 
-check("the tooltips call the auction value an estimate; only the reagent one explains the bar", function()
+check("both tooltips call the auction value an estimate", function()
     installAuctionAddons({ [SWORD_LINK] = 90000 }, {})
     InventoryValue.AuctionPrices:SetEnabled(true)
     InventoryValue.UI:Refresh()
@@ -1569,9 +1556,8 @@ check("the tooltips call the auction value an estimate; only the reagent one exp
 
     expectEqual(mainTooltip:find("Auction house (TradeSkillMaster), estimate", 1, true) ~= nil, true, "main header")
     expectEqual(mainTooltip:find(expectedAmount, 1, true) ~= nil, true, "main amount after the symbol")
-    expectEqual(mainTooltip:find("largest unit", 1, true), nil, "no unit note in the main tooltip")
     expectEqual(reagentTooltip:find("estimate", 1, true) ~= nil, true, "reagent header")
-    expectEqual(reagentTooltip:find("The bar shows the largest unit only.", 1, true) ~= nil, true, "reagent note")
+    expectEqual(reagentTooltip:find("largest unit", 1, true), nil, "no unit note")
     expectEqual(tooltipWithoutAuction:find("estimate", 1, true), nil, "no auction lines when the option is off")
 end)
 
@@ -1599,7 +1585,7 @@ check("both bars and /iv show the auction total when the option is on", function
     expectEqual(mainText, money:FormatWithIcons(mainScan.totalCopper) .. "   |T" .. AUCTION_ICON
         .. ":12:12:0:0|t " .. money:FormatWithIcons(mainScan.auctionCopper), "main bar")
     expectEqual(reagentText, "|T" .. AUCTION_ICON .. ":12:12:0:0|t "
-        .. money:FormatLargestUnitWithIcons(reagentScan.auctionCopper), "reagent bar")
+        .. money:FormatWithIconsNoCopper(reagentScan.auctionCopper), "reagent bar")
     expectEqual(foundAuctionLine, true, "chat line")
     expectEqual(createdFontStrings[1].text, money:FormatWithIcons(mainScan.totalCopper), "main bar when off")
     expectEqual(reagentBar.auctionLabel.text, "", "reagent bar when off")

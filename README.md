@@ -85,8 +85,8 @@ Auction values are estimates.
 
 ## Reagent bar numbers
 
-The reagent bar is narrow. It shows gold and silver only, and its auction total
-shows only the largest unit. The tooltip has the full amounts.
+The reagent bar is narrow. Its vendor total and its auction total show gold and
+silver only. The tooltip has the full amounts.
 
 ## Development
 

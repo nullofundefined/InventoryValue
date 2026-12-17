@@ -16,7 +16,6 @@ local LEFT_INSET = 8
 local RIGHT_INSET = 7
 local BOTTOM_INSET = 8
 local TOOLTIP_TITLE = "Reagent bag vendor value"
-local TOOLTIP_AUCTION_NOTE = "The bar shows the largest unit only."
 
 local lastScan = nil
 
@@ -55,7 +54,7 @@ local function createBar(bagWindow)
     bar.auctionLabel = auctionLabel
 
     bar:SetScript("OnEnter", function(self)
-        InventoryValue.UI:ShowTooltip(self, TOOLTIP_TITLE, lastScan, TOOLTIP_AUCTION_NOTE)
+        InventoryValue.UI:ShowTooltip(self, TOOLTIP_TITLE, lastScan)
     end)
     bar:SetScript("OnClick", function()
         InventoryValue.Options:Open()
@@ -96,13 +95,12 @@ end
 -- bag and is hidden on any other window that had it before.
 function ReagentBar:Update(scan)
     lastScan = scan
-    -- The bar is narrow: the vendor total leaves out the copper, and the
-    -- auction total shows its largest unit only.
+    -- The bar is narrow, so both totals leave out the copper.
     local labelText = InventoryValue.Money:FormatWithIconsNoCopper(scan.totalCopper)
     local auctionText = ""
     if scan.auctionCopper ~= nil then
         auctionText = InventoryValue.UI:GetAuctionSymbol()
-            .. InventoryValue.Money:FormatLargestUnitWithIcons(scan.auctionCopper)
+            .. InventoryValue.Money:FormatWithIconsNoCopper(scan.auctionCopper)
     end
 
     for frameIndex = 1, NUM_CONTAINER_FRAMES do

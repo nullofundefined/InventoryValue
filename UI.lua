@@ -73,8 +73,7 @@ function UI:FormatAuctionTotal(copper)
     return self:GetAuctionSymbol() .. InventoryValue.Money:FormatWithIcons(copper)
 end
 
--- `auctionNote` is an extra gray line for a bar that shortens its auction total.
-local function addAuctionLines(scan, auctionNote)
+local function addAuctionLines(scan)
     if not InventoryValue.AuctionPrices:IsEnabled() then
         return
     end
@@ -84,17 +83,13 @@ local function addAuctionLines(scan, auctionNote)
     end
     GameTooltip:AddLine(string.format("Auction house (%s), estimate", scan.auctionSourceName))
     GameTooltip:AddLine(UI:GetAuctionSymbol() .. InventoryValue.Money:FormatShort(scan.auctionCopper), 1, 1, 1)
-    if auctionNote ~= nil then
-        GameTooltip:AddLine(auctionNote, 0.8, 0.8, 0.8)
-    end
     if scan.auctionUnpricedCount > 0 then
         GameTooltip:AddLine(string.format("%d stacks with no auction price", scan.auctionUnpricedCount), 0.8, 0.8, 0.8)
     end
 end
 
--- `scan` is the result for the bags the hovered bar stands for. `auctionNote`
--- (optional) is added under the auction amount.
-function UI:ShowTooltip(ownerFrame, title, scan, auctionNote)
+-- `scan` is the result for the bags the hovered bar stands for.
+function UI:ShowTooltip(ownerFrame, title, scan)
     if scan == nil then
         return
     end
@@ -112,7 +107,7 @@ function UI:ShowTooltip(ownerFrame, title, scan, auctionNote)
     if scan.excludedCount > 0 then
         GameTooltip:AddLine(string.format("%d stacks left out of the total", scan.excludedCount), 0.8, 0.8, 0.8)
     end
-    addAuctionLines(scan, auctionNote)
+    addAuctionLines(scan)
     GameTooltip:AddLine("Click to choose what counts", 0.5, 0.8, 1)
     GameTooltip:Show()
 end
